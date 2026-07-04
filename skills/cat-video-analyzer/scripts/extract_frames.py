@@ -12,6 +12,7 @@ macOS (brew)、Linux (apt)、Windows (官方 exe / scoop) 都能用。这里只�
 - 抽出的帧以 `frame_{相对秒数:06d}.jpg` 命名，相对秒数 = 该帧在视频内的偏移，
   这样上游不需要再解析 ffmpeg 输出就能拿到时间。
 """
+
 from __future__ import annotations
 
 import os
@@ -20,7 +21,6 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-
 
 # 常见安装位置（按平台），仅在 PATH 找不到时回退
 _FFMPEG_CANDIDATES = [
@@ -39,11 +39,12 @@ def ffmpeg_install_hint() -> str:
     if sys.platform == "darwin":
         return "brew install ffmpeg"
     if sys.platform.startswith("linux"):
-        return ("sudo apt install ffmpeg   # Debian/Ubuntu"
-                "；Fedora: sudo dnf install ffmpeg；Arch: sudo pacman -S ffmpeg")
+        return (
+            "sudo apt install ffmpeg   # Debian/Ubuntu"
+            "；Fedora: sudo dnf install ffmpeg；Arch: sudo pacman -S ffmpeg"
+        )
     if sys.platform == "win32":
-        return ("winget install Gyan.FFmpeg   # 或 choco install ffmpeg / "
-                "scoop install ffmpeg")
+        return "winget install Gyan.FFmpeg   # 或 choco install ffmpeg / scoop install ffmpeg"
     return "见 https://ffmpeg.org/download.html"
 
 
@@ -101,20 +102,21 @@ def extract(
     cmd = [
         ffmpeg,
         "-hide_banner",
-        "-loglevel", "error",
-        "-i", str(video_path),
-        "-vf", vf,
-        "-q:v", "3",            # JPEG 质量（2-5 视觉好，体积适中）
-        "-y",                   # 覆盖
+        "-loglevel",
+        "error",
+        "-i",
+        str(video_path),
+        "-vf",
+        vf,
+        "-q:v",
+        "3",  # JPEG 质量（2-5 视觉好，体积适中）
+        "-y",  # 覆盖
         pattern,
     ]
     # Windows 上 subprocess 需要这个，否则可能弹窗
-    res = subprocess.run(cmd, capture_output=True, text=True,
-                         creationflags=_creation_flags())
+    res = subprocess.run(cmd, capture_output=True, text=True, creationflags=_creation_flags())
     if res.returncode != 0:
-        raise RuntimeError(
-            f"ffmpeg 抽帧失败 ({video_path}):\n{res.stderr.strip()}"
-        )
+        raise RuntimeError(f"ffmpeg 抽帧失败 ({video_path}):\n{res.stderr.strip()}")
 
     frames: list[ExtractedFrame] = []
     for p in sorted(out_dir.glob("frame_*.jpg")):
@@ -133,14 +135,16 @@ def _creation_flags() -> int:
     return 0
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     import argparse
+
     ap = argparse.ArgumentParser(description="抽帧自检")
     ap.add_argument("video", type=Path)
     ap.add_argument("--out", type=Path, default=Path("./frames_out"))
     ap.add_argument("--interval", type=float, default=12.0)
-    ap.add_argument("--max-side", type=int, default=None,
-                    help="代表帧长边像素上限（0/省略 = 不降采样）")
+    ap.add_argument(
+        "--max-side", type=int, default=None, help="代表帧长边像素上限（0/省略 = 不降采样）"
+    )
     a = ap.parse_args()
     fs = extract(a.video, a.out, interval_seconds=a.interval, max_side=a.max_side)
     print(f"抽出 {len(fs)} 帧到 {a.out}")

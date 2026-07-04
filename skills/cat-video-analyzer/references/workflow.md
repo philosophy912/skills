@@ -54,12 +54,13 @@
 - `--force` 忽略去重，全量重列。
 
 ### prefilter（`run prefilter`）
-- 对 todo 里每个视频抽 3 帧（首 0s / 中 30s / 尾 60s）缩到 32×32 灰度。
-- 算**相邻帧**平均像素差（不用背景帧差——光照渐变在相邻 30s 几乎归零，猫位移是高频仍能捕获）。
+- 对 todo 里每个视频用**一次 ffmpeg 调用**抽多帧（每 10s 一帧，默认 60s 视频 → 约 6-7 帧）缩到 32×32 灰度。
+- 算**相邻帧**平均像素差（不用背景帧差——光照渐变在相邻 10s 几乎归零，猫位移是高频仍能捕获）。
 - 差值 > `motion_threshold` → 有运动，进 `motion_videos`；否则标记 `silent`（不写 jsonl，
   但要标记，否则下次 scan 重列、预筛白跑）。
 - `--recheck-silent`：只复检上轮 silent 段（调阈值时用），不动已识别段。
 - 需 Pillow；连续录像场景下预筛是必需步骤（缺失时 prefilter 直接报错，不静默降级）。
+- 抽帧间隔 10s 能捕获 < 30s 的快速活动（如黑猫快速进出砂盆），相比原来 3 帧（首/中/尾）召回率明显提升。
 
 ### extract（`run extract`）
 - 调 ffmpeg 的 `fps=1/interval` 滤镜均匀抽帧，间隔**按 context 取**（猫砂盆 6s / 喂食机 12s）。
@@ -87,12 +88,14 @@
 ## 持久化数据布局
 
 ```
-~/.config/cat-video-analyzer/          (Windows: %APPDATA%\cat-video-analyzer\)
-├── config.toml                        用户配置
-├── state.json                         已处理文件指纹（增量去重核心）
-├── state.json.lock                    文件锁哨兵
-└── raw/
-    └── 2026-06-11.jsonl               当天所有帧的识别结果（每行一帧 JSON）
+~/.sophia/                             (跨平台 Path.home() / ".sophia")
+├── common.json                        跨技能通用配置（timezone 等）
+├── cat-video-analyzer.json            本技能配置（含 data.state_path / data.raw_dir）
+└── cat-video-analyzer/                运行时数据（路径由配置 data.* 指定）
+    ├── state.json                     已处理文件指纹（增量去重核心）
+    ├── state.json.lock                文件锁哨兵
+    └── raw/
+        └── 2026-06-11.jsonl           当天所有帧的识别结果（每行一帧 JSON）
 ```
 
 - `state.json` 只存指纹 → 体积小，加载快。

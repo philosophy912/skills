@@ -102,7 +102,8 @@
 CATVA ingest \
   --video /path/to/clip.mp4 \
   --date 2026-06-11 \
-  --results '[{"frame_ts":"...","context":"...","cats":[...],"activity":{...},"time_range":[...]}, ...]'
+  --results '[{"frame_ts":"...","context":"...","cats":[...],"activity":{...},"time_range":[...]}, ...]' \
+  --cleanup-dir /tmp/catva_xxx
 ```
 
 `ingest` 会：
@@ -110,6 +111,9 @@ CATVA ingest \
 2. 应用路径级硬约束（猫砂盆目录的 `eating` → `idle`，反之亦然）。
 3. **若结果带 `time_range`，按采样间隔扩展为整段内的多个时间点写入 `raw/日期.jsonl`**。
 4. 把该视频标记为已处理（下次扫描跳过）。
+5. `--cleanup-dir`（可选）：清理 `extract` 输出的临时帧目录。
+
+> 若所有 result 都校验失败，`ingest` **不**标记已处理（避免静默丢数据），下次 `scan` 会重试。
 
 ## 常见陷阱
 

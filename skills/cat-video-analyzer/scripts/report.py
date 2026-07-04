@@ -1,12 +1,16 @@
-"""生成每日 Markdown 报告。
+"""生成每日（或日期范围）Markdown 报告。
 
 报告结构（详见 references/report-format.md）
 ==========================================
-1. 标题 + 日期 + 汇总摘要
+1. 标题 + 日期/范围 + 汇总摘要
 2. 每只猫的小节：吃饭次数/总时长、上厕所次数/总时长
 3. 当日时间线：按时间排列的事件列表
 4. 数据来源说明（处理了多少文件、跳过了多少）
+
+title 参数：单日报告为日期字符串（如 "2026-06-11"），日期范围报告为
+"起始 ~ 结束"（如 "2026-06-11 ~ 2026-06-17"）。文件名据此安全生成。
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -15,16 +19,13 @@ from pathlib import Path
 
 from scripts.aggregate import CatEvent
 
-
 _CAT_CN = {"tabby": "狸花猫", "black": "黑猫", "unknown": "未知猫"}
 _ACT_CN = {"eating": "吃饭", "toileting": "上厕所"}
 
 
 def summarize(events: list[CatEvent]) -> dict:
     """返回 {(identity, activity): {count, total_seconds}}。"""
-    stats: dict[tuple[str, str], dict] = defaultdict(
-        lambda: {"count": 0, "total_seconds": 0.0}
-    )
+    stats: dict[tuple[str, str], dict] = defaultdict(lambda: {"count": 0, "total_seconds": 0.0})
     for e in events:
         stats[(e.identity, e.type)]["count"] += 1
         stats[(e.identity, e.type)]["total_seconds"] += e.duration_seconds
@@ -32,7 +33,7 @@ def summarize(events: list[CatEvent]) -> dict:
 
 
 def _fmt_duration(seconds: float) -> str:
-    m, s = divmod(int(round(seconds)), 60)
+    m, s = divmod(round(seconds), 60)
     return f"{m}分{s:02d}秒"
 
 
@@ -43,8 +44,13 @@ def _fmt_ts(iso: str) -> str:
         return iso
 
 
+def _safe_filename(title: str) -> str:
+    """把标题转成安全文件名。单日保持原样，范围用 _to_ 连接。"""
+    return title.replace(" ~ ", "_to_").replace(" ", "_")
+
+
 def render(
-    date_str: str,
+    title: str,
     events: list[CatEvent],
     *,
     processed_files: int = 0,
@@ -55,11 +61,13 @@ def render(
     # 出现过的猫（保持稳定顺序：狸花→黑→未知）
     identities_seen = sorted(
         {e.identity for e in events},
-        key=lambda i: ["tabby", "black", "unknown"].index(i) if i in ["tabby", "black", "unknown"] else 99,
+        key=lambda i: (
+            ["tabby", "black", "unknown"].index(i) if i in ["tabby", "black", "unknown"] else 99
+        ),
     )
 
     lines: list[str] = []
-    lines.append(f"# 猫咪行为日报 · {date_str}")
+    lines.append(f"# 猫咪行为日报 · {title}")
     lines.append("")
     lines.append(
         f"> 本报告由 cat-video-analyzer 自动生成。"
@@ -80,8 +88,10 @@ def render(
     if not identities_seen:
         lines.append("## 本日无活动")
         lines.append("")
-        lines.append("今天没有识别到吃饭或上厕所事件。可能是猫咪休息日，"
-                     "也可能是红外夜视/画面遮挡导致识别率下降，建议抽查原始视频。")
+        lines.append(
+            "今天没有识别到吃饭或上厕所事件。可能是猫咪休息日，"
+            "也可能是红外夜视/画面遮挡导致识别率下降，建议抽查原始视频。"
+        )
     else:
         for ident in identities_seen:
             cn = _CAT_CN.get(ident, ident)
@@ -115,34 +125,50 @@ def render(
 
     lines.append("---")
     lines.append("")
-    lines.append("*如需重新生成报告（不重新识别），运行 "
-                 "`python -m scripts.run report --date {}`。*".format(date_str))
+    # 重新生成命令提示：单日 vs 日期范围
+    if " ~ " in title:
+        d1, d2 = [s.strip() for s in title.split("~")]
+        regen_cmd = f"CATVA report --from {d1} --to {d2}"
+    else:
+        regen_cmd = f"CATVA report --date {title}"
+    lines.append(f"*如需重新生成报告（不重新识别），运行 `{regen_cmd}`。*")
     return "\n".join(lines)
 
 
 def write_report(
     reports_dir: Path,
-    date_str: str,
+    title: str,
     events: list[CatEvent],
     **kwargs,
 ) -> Path:
     reports_dir.mkdir(parents=True, exist_ok=True)
-    out = reports_dir / f"{date_str}.md"
-    out.write_text(render(date_str, events, **kwargs), encoding="utf-8")
+    out = reports_dir / f"{_safe_filename(title)}.md"
+    out.write_text(render(title, events, **kwargs), encoding="utf-8")
     return out
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     # 自检：用假事件渲染一份报告
-    from datetime import timedelta
     fake = [
-        CatEvent(type="eating", start_ts="2026-06-11T07:30:12+08:00",
-                 end_ts="2026-06-11T07:34:00+08:00", duration_seconds=228,
-                 identity="tabby", identity_confidence=0.93, frame_count=18,
-                 evidence_samples=["狸花低头吃粮，鼻尖靠近金属碗"]),
-        CatEvent(type="toileting", start_ts="2026-06-11T09:12:00+08:00",
-                 end_ts="2026-06-11T09:14:30+08:00", duration_seconds=150,
-                 identity="black", identity_confidence=0.88, frame_count=12,
-                 evidence_samples=["黑猫蹲伏在砂盆内刨沙"]),
+        CatEvent(
+            type="eating",
+            start_ts="2026-06-11T07:30:12+08:00",
+            end_ts="2026-06-11T07:34:00+08:00",
+            duration_seconds=228,
+            identity="tabby",
+            identity_confidence=0.93,
+            frame_count=18,
+            evidence_samples=["狸花低头吃粮，鼻尖靠近金属碗"],
+        ),
+        CatEvent(
+            type="toileting",
+            start_ts="2026-06-11T09:12:00+08:00",
+            end_ts="2026-06-11T09:14:30+08:00",
+            duration_seconds=150,
+            identity="black",
+            identity_confidence=0.88,
+            frame_count=12,
+            evidence_samples=["黑猫蹲伏在砂盆内刨沙"],
+        ),
     ]
     print(render("2026-06-11", fake, processed_files=120, skipped_files=0))

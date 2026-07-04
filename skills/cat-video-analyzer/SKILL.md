@@ -17,21 +17,19 @@ description: 定时或手动分析小米摄像头录制到 NAS 上的猫咪视�
 **逐帧识别由你的多模态能力完成**——你本来就能看图。所以流程中间有一步需要你
 介入：读图、判断、把结构化结果回传给脚本。
 
-这样的好处是 skill 不绑死任何模型 API，能在 Claude Code、OpenCode、Codex 等
+这样的好处是 skill 不绑死任何模型 API，能在 Claude Code、Codex、OpenCode 等
 任何"能读图 + 能跑 bash"的 agent 上工作。
 
 ## 调用约定
 
-本 skill 随 `philosophy` 插件分发。所有子命令通过 Python 入口 `catva.py` 调用；
-`${CLAUDE_PLUGIN_ROOT}` 会被 Claude Code 自动替换为插件安装目录的绝对路径：
+所有子命令通过 Python 入口 `scripts/catva.py` 调用。在 skill 目录下：
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/cat-video-analyzer/scripts/catva.py" <子命令> [...]
+python3 scripts/catva.py <子命令> [...]
 ```
 
-> 下文为简洁起见，用 **`CATVA`** 代表上面这整条命令（即
-> `python3 "${CLAUDE_PLUGIN_ROOT}/skills/cat-video-analyzer/scripts/catva.py"`）。
-> 本 skill 的参考文档位于 `${CLAUDE_PLUGIN_ROOT}/skills/cat-video-analyzer/references/`。
+> 下文为简洁起见，用 **`CATVA`** 代表 `python3 scripts/catva.py`。
+> 本 skill 的参考文档位于 `references/`。
 
 所有子命令通过 stdout 输出 JSON，方便你解析。
 
@@ -47,8 +45,8 @@ CATVA doctor
 输出 JSON，逐项报告 `python` / `ffmpeg` / `config` / `pillow`（可选）的就绪状态：
 
 - **ffmpeg 缺失** → 返回 `install_hint`（macOS `brew install ffmpeg` / Linux `apt install ffmpeg` / Windows `winget install Gyan.FFmpeg`）。系统级依赖，需手动装。
-- **pillow 缺失**（可选）→ 返回 `pip install pillow`。装了才启用**帧去重**（省 40-70% 识别 token）；不装也能用，`extract` 自动降级为不去重。
-- **config 未填** → 编辑返回的 `config.path`，填入 NAS 上猫砂盆与喂食机两个视频目录。
+- **pillow 缺失**（可选）→ 返回 `pip install pillow`。装了才启用**帧去重 + 运动检测预筛**（省 40-70% 识别 token）；不装 `prefilter` 会报错（必需步骤），`extract` 自动降级为不去重。
+- **config 未填** → 编辑 `~/.sophia/cat-video-analyzer.json`，填入 NAS 上猫砂盆与喂食机两个视频目录，以及 `data.state_path` / `data.raw_dir`（运行时数据落盘位置，必填）。
 
 `doctor` 全部 `ok`（ffmpeg/config 就绪）才适合进入下面的工作流（退出码 0 = 就绪，1 = 有缺失）。pillow 是可选项，不影响退出码。
 
@@ -79,16 +77,16 @@ CATVA scan --date 2026-06-11
 CATVA prefilter --date 2026-06-11
 ```
 
-对 `todo` 里每个视频抽 3 帧（首/中/尾）缩到 32×32 灰度，算**相邻帧**像素差。
-差值 > `motion_threshold` → 有运动，进 `motion_videos` 清单；否则标记 `silent`
-（不写 jsonl，但要标记，否则下次 scan 重列、预筛白跑）。典型连续录像下
+对 `todo` 里每个视频用**一次 ffmpeg 调用**抽多帧（每 10s 一帧，缩到 32×32 灰度），
+算**相邻帧**像素差。差值 > `motion_threshold` → 有运动，进 `motion_videos` 清单；
+否则标记 `silent`（不写 jsonl，但要标记，否则下次 scan 重列、预筛白跑）。典型连续录像下
 **静默跳过 85%+ 的段**——这是省 token 的最大杠杆。
 
 调了阈值想复检上轮 silent 段？`CATVA prefilter --date D --recheck-silent` 只重判
 silent 段，不动已识别的运动段。
 
 > 预筛需 Pillow（`pip install pillow`）。连续录像场景下预筛是必需步骤，缺失时
-> `prefilter` 直接报错（不静默降级）。
+> `prefilter` 直接报错（不静默降级）。抽帧间隔 10s 能捕获 < 30s 的快速活动（如黑猫快速进出砂盆）。
 
 ### 第 3 步：抽帧 + 降采样 + 去重（输出代表帧）
 
@@ -118,8 +116,7 @@ CATVA batch-extract --date 2026-06-11
 ### 第 4 步：你识别每张代表帧 ⬅️ 核心步骤
 
 对返回的每个代表帧，用你的读图能力打开 `frame_path`（已降采样到 768px，足够识别），
-按 **`references/recognition-protocol.md`**（完整路径
-`${CLAUDE_PLUGIN_ROOT}/skills/cat-video-analyzer/references/recognition-protocol.md`）判断：
+按 **`references/recognition-protocol.md`** 判断：
 
 - 画面里有哪只猫（狸花 `tabby` / 黑猫 `black` / `unknown`）
 - 在做什么（`eating` / `toileting` / `idle` / `absent`）
@@ -136,29 +133,39 @@ CATVA batch-extract --date 2026-06-11
 CATVA ingest \
   --video /path/to/clip.mp4 \
   --date 2026-06-11 \
-  --results '[{"frame_ts":"...","context":"litter_box","cats":[{"identity":"black","confidence":0.9}],"activity":{"type":"toileting","evidence":"..."},"time_range":["...","..."]}, ...]'
+  --results '[{"frame_ts":"...","context":"litter_box","cats":[{"identity":"black","confidence":0.9}],"activity":{"type":"toileting","evidence":"..."},"time_range":["...","..."]}, ...]' \
+  --cleanup-dir /tmp/catva_xxx
 ```
 
 `--results` 也支持 `@文件路径`。`ingest` 会校验字段、应用路径级硬约束；
 **带 `time_range` 的结果会按该 context 的采样间隔自动扩展为整段内的多个时间点**写入
 `raw/日期.jsonl`、并把该视频标记为已处理。聚合逻辑无需感知去重。
 
+`--cleanup-dir`（可选）：传入第 3 步 `extract` 输出的 `out_dir`，ingest 成功后自动清理
+该临时帧目录（只删 `.jpg` 文件，空目录一并删除）。
+
 对 `motion_videos` 里的每个文件重复第 3–5 步（或用 `batch-extract` 一次抽完，再逐个 ingest）。
+
+> **注意**：若所有 result 都校验失败，`ingest` 不会标记该视频为已处理（避免静默丢数据），
+> 下次 `scan` 会重试。
 
 ### 第 6 步：生成报告
 
 ```bash
+# 单日报告
 CATVA report --date 2026-06-11
+
+# 日期范围报告（周报/月报）
+CATVA report --from 2026-06-11 --to 2026-06-17
 ```
 
-聚合当天全部帧（跨视频文件全局聚合，`min_frames` 按 context 取：猫砂盆 1 / 喂食机 2）、
-生成 `reports_dir/2026-06-11.md`。报告格式见 `references/report-format.md`。
+聚合当天（或范围内全部）帧（跨视频文件全局聚合，`min_frames` 按 context 取：猫砂盆 1 / 喂食机 2）、
+生成 `reports_dir/2026-06-11.md`（范围报告文件名为 `2026-06-11_to_2026-06-17.md`）。
+报告格式见 `references/report-format.md`。报告头部含真实的已处理 / 跳过文件数。
 
 改了报告格式想重出？直接再跑 `report`，零识别开销。
 
 ## 命令速查
-
-下表中 **`CATVA`** = `python3 "${CLAUDE_PLUGIN_ROOT}/skills/cat-video-analyzer/scripts/catva.py"`。
 
 | 命令 | 作用 |
 |------|------|
@@ -166,8 +173,9 @@ CATVA report --date 2026-06-11
 | `CATVA prefilter --date D [--recheck-silent]` | 运动检测预筛，砍掉无运动段，输出有运动段清单 |
 | `CATVA extract --video V --context C` | 抽帧 + 降采样 + 去重，输出代表帧（含 time_range） |
 | `CATVA batch-extract --date D` | 并行抽帧 + 降采样 + 去重（当天所有待处理视频） |
-| `CATVA ingest --video V --date D --results R` | 写入识别结果（自动按 time_range 扩展）+ 标记已处理 |
-| `CATVA report --date D` | 聚合 + 生成 Markdown 报告 |
+| `CATVA ingest --video V --date D --results R [--cleanup-dir DIR]` | 写入识别结果（自动按 time_range 扩展）+ 标记已处理 + 清理临时帧 |
+| `CATVA report --date D` | 聚合 + 生成单日 Markdown 报告 |
+| `CATVA report --from D1 --to D2` | 聚合 + 生成日期范围报告（周报/月报） |
 | `CATVA doctor` | 检查 Python / ffmpeg / 配置 / Pillow 是否就绪 |
 
 ## 何时触发
@@ -198,22 +206,33 @@ CATVA report --date 2026-06-11
 
 ## 配置
 
-首次运行自动生成 `~/.config/cat-video-analyzer/config.toml`（Windows 为
-`%APPDATA%\cat-video-analyzer\config.toml`）。需填写 `nas.litter_box`、
-`nas.feeder` 两个视频目录。关键调优项：
+配置文件在 `~/.sophia/` 下（跨平台 `Path.home() / ".sophia"`，Windows 即
+`%USERPROFILE%\.sophia\`）：
+
+- `~/.sophia/common.json` — 跨技能通用配置（如 `timezone`）
+- `~/.sophia/cat-video-analyzer.json` — 本技能特有配置
+
+首次运行 `CATVA doctor` 自动生成配置模板。需填写：
+
+- `nas.litter_box`、`nas.feeder`：两个视频目录
+- `data.state_path`、`data.raw_dir`：运行时数据落盘位置（**必填**，不配则不执行）
+
+关键调优项：
 
 - `processing.frame_interval_seconds.litter_box` / `.feeder`：采样间隔按场景分段
   （猫砂盆 6s 救黑猫快速进出、喂食机 12s）；也支持单一整数写法（向后兼容）
 - `processing.frame_max_side`：代表帧长边上限，降采样省 token（默认 768）
 - `processing.min_frames.litter_box` / `.feeder`：事件最短帧数按场景分段
 - `processing.motion_threshold`：预筛运动检测阈值（默认 2.0，按 silent 占比调）
+- `processing.motion_duration_seconds`：预筛抽帧时的视频预期时长（默认 60，定位最大抽帧数）
 - `processing.dedup_enabled` / `dedup_hamming_threshold`：段内去重
+- `model.max_concurrency`：并行抽帧/预筛的并发数（默认 4）
 
 详见 `references/config.md`。
 
 ## 参考文档
 
-均位于 `${CLAUDE_PLUGIN_ROOT}/skills/cat-video-analyzer/references/` 下：
+均位于 `references/` 下：
 
 | 文档 | 何时读 |
 |------|--------|

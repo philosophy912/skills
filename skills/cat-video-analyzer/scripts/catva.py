@@ -9,8 +9,9 @@ Linux / macOS）上都可用：
 
 调用，无需关心 PYTHONPATH 或工作目录。
 
-由 SKILL.md 通过 ${CLAUDE_PLUGIN_ROOT}/skills/cat-video-analyzer/scripts/catva.py 调用。
+由 SKILL.md 通过 `python3 scripts/catva.py` 调用（相对 skill 目录）。
 """
+
 import sys
 from pathlib import Path
 

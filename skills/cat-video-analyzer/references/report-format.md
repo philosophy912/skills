@@ -38,7 +38,8 @@
 
 ---
 
-*如需重新生成报告（不重新识别），运行 `python -m scripts.run --date 2026-06-11 --regenerate-report`。*
+*如需重新生成报告（不重新识别），运行 `CATVA report --date 2026-06-11`（单日）或
+`CATVA report --from 2026-06-11 --to 2026-06-17`（日期范围）。*
 ```
 
 ## 字段说明
@@ -65,7 +66,7 @@
 报告是 `raw/YYYY-MM-DD.jsonl` 的纯函数渲染。改报告格式后，跑：
 
 ```bash
-python -m scripts.run report --date 2026-06-11
+CATVA report --date 2026-06-11
 ```
 
 不消耗任何识别（agent 读图）开销，纯数据重聚合 + 重渲染，秒出。

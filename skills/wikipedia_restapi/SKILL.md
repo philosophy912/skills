@@ -1,6 +1,6 @@
 ---
 name: wikipedia_restapi
-description: 通过 Wikipedia / Wikimedia REST API 查询条目、搜索、算公式、读页面 HTML、读数学公式。覆盖 Special:RestSandbox 中 6 个 API 集合（145 个 endpoint），统一通过 `scripts/wikipedia_api.py` 调用（Python 跨平台版，实际请求委托 curl），代理和语言通过 `~/.wikipedia_restapi.json` 配置文件管理（首次运行 `setup_config.py` 引导式生成）。当用户要查维基百科、搜条目、读页面摘要 / HTML、读 / 检查 LaTeX 公式、查 OpenSearch 描述、查站点 / 条目 attribution 信息时使用此 skill。
+description: 通过 Wikipedia / Wikimedia REST API 查询条目、搜索、算公式、读页面 HTML、读数学公式。覆盖 Special:RestSandbox 中 6 个 API 集合（145 个 endpoint），统一通过 `scripts/wikipedia_api.py` 调用（Python 跨平台版，实际请求委托 curl），代理和语言通过 `~/.sophia/wikipedia_restapi.json` 配置文件管理（首次运行 `setup_config.py` 引导式生成）。当用户要查维基百科、搜条目、读页面摘要 / HTML、读 / 检查 LaTeX 公式、查 OpenSearch 描述、查站点 / 条目 attribution 信息时使用此 skill。
 ---
 
 # wikipedia_restapi
@@ -9,16 +9,15 @@ description: 通过 Wikipedia / Wikimedia REST API 查询条目、搜索、算�
 
 ## 调用约定
 
-本 skill 随 `philosophy` 插件分发。`${CLAUDE_PLUGIN_ROOT}` 会被 Claude Code
-自动替换为插件安装目录的绝对路径，主入口脚本完整路径为：
+所有调用统一走 `scripts/wikipedia_api.py`（纯 Python 做 endpoint 解析与 URL 构造，
+实际请求委托 curl）。在 skill 目录下：
 
 ```
-${CLAUDE_PLUGIN_ROOT}/skills/wikipedia_restapi/scripts/wikipedia_api.py
+python3 scripts/wikipedia_api.py <api> <method> <endpoint-name> [path-args...]
 ```
 
-> 下文为简洁起见，用 **`WIKI`** 代表
-> `python3 "${CLAUDE_PLUGIN_ROOT}/skills/wikipedia_restapi/scripts/wikipedia_api.py"`。
-> 参考文档位于 `${CLAUDE_PLUGIN_ROOT}/skills/wikipedia_restapi/references/`。
+> 下文为简洁起见，用 **`WIKI`** 代表 `python3 scripts/wikipedia_api.py`。
+> 参考文档位于 `references/`。
 >
 > 命令示例统一用 `python3`（Windows / Linux / macOS 通用）。Windows 上若
 > `python3` 命令不存在（python.org 安装默认只提供 `python`），改用 `python` 即可。
@@ -47,10 +46,10 @@ ${CLAUDE_PLUGIN_ROOT}/skills/wikipedia_restapi/scripts/wikipedia_api.py
 首次使用请运行引导脚本：
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/wikipedia_restapi/scripts/setup_config.py"
+python3 scripts/setup_config.py
 ```
 
-它会交互式询问两项配置并写入 `~/.wikipedia_restapi.json`：
+它会交互式询问两项配置并写入 `~/.sophia/wikipedia_restapi.json`：
 
 ```json
 {
@@ -157,12 +156,12 @@ WIKI mw-extra GET opensearch
 ## 资源
 
 - `scripts/wikipedia_api.py` — 主入口脚本（145 个 endpoint，Python 跨平台版，实际请求委托 curl）
-- `scripts/setup_config.py` — 引导式配置生成器（一次运行，写入 `~/.wikipedia_restapi.json`）
+- `scripts/setup_config.py` — 引导式配置生成器（一次运行，写入 `~/.sophia/wikipedia_restapi.json`）
 - `references/endpoints.md` — 完整 endpoint 表（方法 / 路径 / 摘要）
 
 ## 注意事项
 
-- 本地代理（`~/.wikipedia_restapi.json` 中 proxy 指向的服务）必须已启动，否则所有请求会失败。
+- 本地代理（`~/.sophia/wikipedia_restapi.json` 中 proxy 指向的服务）必须已启动，否则所有请求会失败。
 - User-Agent **必须**设置（Wikipedia 公共 API 强制要求），脚本默认带 `wikipedia-restapi-skill/1.0`。
 - 严格遵守 200 req/s 限流；本 skill 默认每次调用即一次请求，无循环刷。
 - 输出默认走 stdout，二进制（SVG / PNG）请重定向到文件。

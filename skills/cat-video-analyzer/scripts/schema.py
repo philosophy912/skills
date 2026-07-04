@@ -7,11 +7,11 @@
 
 识别"看什么、怎么判断"见 references/recognition-protocol.md。
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
-
 
 CatIdentity = Literal["tabby", "black", "unknown"]
 ActivityType = Literal["eating", "toileting", "idle", "absent"]
@@ -27,12 +27,12 @@ class FrameResult:
     无需感知去重。None 表示普通单帧。
     """
 
-    frame_ts: str          # ISO8601 带时区，该帧的绝对时间
+    frame_ts: str  # ISO8601 带时区，该帧的绝对时间
     context: SceneContext  # 来源：litter_box / feeder
-    cats: list[dict]       # [{"identity": "tabby"|"black"|"unknown", "confidence": 0.0-1.0}]
-    activity: dict         # {"type": "eating"|"toileting"|"idle"|"absent", "evidence": "..."}
+    cats: list[dict]  # [{"identity": "tabby"|"black"|"unknown", "confidence": 0.0-1.0}]
+    activity: dict  # {"type": "eating"|"toileting"|"idle"|"absent", "evidence": "..."}
     time_range: tuple[str, str] | None = None  # 代表帧覆盖的 [start_ts, end_ts]
-    raw_text: str = ""     # 可选，agent 的原始备注，便于排查
+    raw_text: str = ""  # 可选，agent 的原始备注，便于排查
 
 
 def validate_frame_result(d: dict) -> list[str]:

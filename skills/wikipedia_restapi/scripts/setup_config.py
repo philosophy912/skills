@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""setup_config.py — 引导式生成 ~/.wikipedia_restapi.json（跨平台 Python 版）。
+"""setup_config.py — 引导式生成 ~/.sophia/wikipedia_restapi.json（跨平台 Python 版）。
 
 用法：python3 setup_config.py
 """
+
 import json
 from pathlib import Path
 
-CONFIG = Path.home() / ".wikipedia_restapi.json"
+CONFIG = Path.home() / ".sophia" / "wikipedia_restapi.json"
 
 DEFAULT_PROXY = "http://127.0.0.1:16780"
 DEFAULT_LANG = "en"
@@ -41,9 +42,7 @@ def main() -> int:
     lang = input(f"  lang [{DEFAULT_LANG}]: ").strip() or DEFAULT_LANG
 
     cfg = {"proxy": proxy, "lang": lang}
-    CONFIG.write_text(
-        json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    CONFIG.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     print()
     print("==============================================")

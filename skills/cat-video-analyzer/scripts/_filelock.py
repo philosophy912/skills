@@ -3,6 +3,7 @@
 `fcntl` 在 Windows 上没有；`msvcrt` 在 POSIX 上没有。用 try/import 软依赖，
 都没有就退化为无锁（仅适合单机单进程场景，state.py 的写会失去并发安全）。
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -33,12 +34,14 @@ def file_lock(path: Path):
 def _lock_impl(fd: int) -> None:
     try:
         import fcntl  # type: ignore
+
         fcntl.flock(fd, fcntl.LOCK_EX)
         return
     except ImportError:
         pass
     try:
         import msvcrt  # type: ignore
+
         # 锁 1 字节就够；偏移 0
         msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
         return
@@ -46,6 +49,7 @@ def _lock_impl(fd: int) -> None:
         pass
     # 退化为无锁 —— 显式警告一次
     import warnings
+
     warnings.warn(
         "file_lock: 找不到 fcntl/msvcrt，回退为无锁模式（不推荐并发运行）",
         RuntimeWarning,
@@ -56,12 +60,14 @@ def _lock_impl(fd: int) -> None:
 def _unlock_impl(fd: int) -> None:
     try:
         import fcntl  # type: ignore
+
         fcntl.flock(fd, fcntl.LOCK_UN)
         return
     except ImportError:
         pass
     try:
         import msvcrt  # type: ignore
+
         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
         return
     except ImportError:

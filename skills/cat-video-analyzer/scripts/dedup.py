@@ -19,12 +19,14 @@ dHash 原理
 两张图的汉明距离越小越相似。阈值默认 5（64 bit 中 ≤5 位不同），适合监控
 视频；越小越严格（只合并几乎完全相同的帧）。
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 try:
     from PIL import Image  # type: ignore
+
     PILLOW_AVAILABLE = True
 except ImportError:  # pragma: no cover - 依赖缺失的降级路径
     Image = None  # type: ignore
@@ -39,7 +41,7 @@ def _dhash(path: str, size: int = 8) -> int:
     """计算一张图的 dHash（size*size bit）。需 Pillow。"""
     assert Image is not None
     im = Image.open(path).convert("L").resize((size + 1, size))
-    px = list(im.getdata())
+    px = list(im.tobytes())  # 灰度 L 模式：各像素字节值，等价于 getdata 但无 deprecation
     bits = 0
     for r in range(size):
         for c in range(size):
@@ -56,6 +58,7 @@ def _hamming(a: int, b: int) -> int:
 @dataclass
 class FrameGroup:
     """一组相邻相似帧。indices 为各帧在原始列表中的下标，首个即代表帧。"""
+
     indices: list[int]
 
 

@@ -16,23 +16,24 @@
    喂食机 2 帧（过滤单帧误判）。少于则丢弃，避免把模型偶发的误判固化成事件。
 5. 参与的猫 identity：取事件内出现频次最高的那个；频次相同取置信度最高。
 """
+
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Iterable
 
 from scripts.schema import FrameResult
 
 
 @dataclass
 class CatEvent:
-    type: str                    # eating | toileting
-    start_ts: str                # ISO8601
-    end_ts: str                  # ISO8601
+    type: str  # eating | toileting
+    start_ts: str  # ISO8601
+    end_ts: str  # ISO8601
     duration_seconds: float
-    identity: str                # tabby | black | unknown
+    identity: str  # tabby | black | unknown
     identity_confidence: float
     frame_count: int
     evidence_samples: list[str] = field(default_factory=list)
@@ -114,8 +115,7 @@ def aggregate(
             segments[-1].append(fr)
 
     # 只保留关心的活动类型
-    segments = [s for s in segments
-                if s[0].activity.get("type") in ("eating", "toileting")]
+    segments = [s for s in segments if s[0].activity.get("type") in ("eating", "toileting")]
 
     # 2) 按 type 分组后做间隔合并（不同 type 之间不合并）
     by_type: dict[str, list[list[FrameResult]]] = {}
@@ -132,31 +132,34 @@ def aggregate(
             start = _to_dt(seg[0].frame_ts)
             end = _to_dt(seg[-1].frame_ts)
             identity, conf = _pick_identity(seg)
-            events.append(CatEvent(
-                type=a_type,
-                start_ts=start.isoformat(),
-                end_ts=end.isoformat(),
-                duration_seconds=round((end - start).total_seconds(), 1),
-                identity=identity,
-                identity_confidence=round(conf, 2),
-                frame_count=len(seg),
-                evidence_samples=[f.activity.get("evidence", "")
-                                  for f in seg[:2]],
-            ))
+            events.append(
+                CatEvent(
+                    type=a_type,
+                    start_ts=start.isoformat(),
+                    end_ts=end.isoformat(),
+                    duration_seconds=round((end - start).total_seconds(), 1),
+                    identity=identity,
+                    identity_confidence=round(conf, 2),
+                    frame_count=len(seg),
+                    evidence_samples=[f.activity.get("evidence", "") for f in seg[:2]],
+                )
+            )
 
     events.sort(key=lambda e: e.start_ts)
     return events
 
 
 # ---------- CLI 自检（用假帧数据）----------
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     base = datetime(2026, 6, 11, 14, 30, 0)
 
     def fr(seconds: int, a_type: str, identity: str = "", ev: str = "") -> FrameResult:
         ts = (base + timedelta(seconds=seconds)).isoformat()
         cats = [{"identity": identity, "confidence": 0.9}] if identity else []
         return FrameResult(
-            frame_ts=ts, context="feeder", cats=cats,
+            frame_ts=ts,
+            context="feeder",
+            cats=cats,
             activity={"type": a_type, "evidence": ev or a_type},
         )
 
@@ -165,7 +168,7 @@ if __name__ == "__main__":
         fr(12, "eating", "tabby", "狸花低头吃粮"),
         fr(24, "eating", "tabby"),
         fr(36, "idle"),
-        fr(48, "eating", "tabby"),   # 间隔 24s < 30 → 应合并
+        fr(48, "eating", "tabby"),  # 间隔 24s < 30 → 应合并
         fr(60, "eating", "tabby"),
         fr(72, "absent"),
         fr(84, "eating", "black", "黑猫来吃"),  # 间隔 12s 但不同猫不同事件? 同 type 合并
@@ -173,7 +176,9 @@ if __name__ == "__main__":
     evs = aggregate(demo, merge_gap_seconds=30, min_frames=2)
     print(f"聚合出 {len(evs)} 个事件：")
     for e in evs:
-        print(f"  [{e.type}] {e.start_ts[11:19]}-{e.end_ts[11:19]} "
-              f"({e.duration_seconds}s, {e.identity}, {e.frame_count}帧)")
+        print(
+            f"  [{e.type}] {e.start_ts[11:19]}-{e.end_ts[11:19]} "
+            f"({e.duration_seconds}s, {e.identity}, {e.frame_count}帧)"
+        )
     # 期望：1 个 eating 事件（14:30:12 起，合并到 14:31:24），
     # identity 应为 tabby（频次更高）
