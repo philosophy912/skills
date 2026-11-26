@@ -1,0 +1,5 @@
+interface:
+  display_name: "Editing Docs"
+  short_description: "改写已有文档：围绕读者的任务重排，还清引用债，删到更短"
+policy:
+  allow_implicit_invocation: false
