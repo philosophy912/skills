@@ -1,0 +1,521 @@
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+import setup_agents as sa
+
+SOURCE_TEXT = sa.MANAGED_MARKER + "\n\n# 测试全局规则\n\n## 0. 简洁\n"
+
+
+def make_source(tmp_path: Path, text: str = SOURCE_TEXT) -> Path:
+    source = tmp_path / "skill" / "AGENTS.md"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text(text, encoding="utf-8")
+    return source
+
+
+def targets(home: Path) -> dict[str, Path]:
+    return {target.name: target.path for target in sa.build_targets(home)}
+
+
+def run_json(capsys, argv: list[str], home: Path, source: Path) -> tuple[int, dict]:
+    code = sa.main(argv, home=home, source=source)
+    captured = capsys.readouterr()
+    return code, json.loads(captured.out)
+
+
+posix_only = pytest.mark.skipif(os.name == "nt", reason="需要软链")
+
+
+@posix_only
+def test_install_creates_symlink_chain(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["ok"] is True
+    assert report["changed"] is True
+    paths = targets(home)
+    for name in ("hub", "codex", "claude"):
+        assert paths[name].is_symlink()
+        assert paths[name].read_text(encoding="utf-8") == SOURCE_TEXT
+    assert Path(os.readlink(paths["hub"])).resolve() == source.resolve()
+    assert Path(os.readlink(paths["codex"])).resolve() == paths["hub"].resolve()
+    assert Path(os.readlink(paths["claude"])).resolve() == paths["hub"].resolve()
+
+
+def test_install_is_idempotent(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    assert sa.main(["install", "--json"], home=home, source=source) == sa.EXIT_OK
+    capsys.readouterr()
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is False
+    assert all(item["action"] == "unchanged" for item in report["results"])
+
+
+def test_install_conflict_requires_force(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    claude = home / ".claude" / "CLAUDE.md"
+    claude.parent.mkdir(parents=True)
+    claude.write_text("用户原文件", encoding="utf-8")
+
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_CONFLICT
+    assert report["ok"] is False
+    assert report["changed"] is False
+    assert claude.read_text(encoding="utf-8") == "用户原文件"
+    assert not (home / ".agents" / "AGENTS.md").exists()
+
+    code, report = run_json(capsys, ["install", "--force", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is True
+    assert "测试全局规则" in claude.read_text(encoding="utf-8")
+    backups = list(claude.parent.glob("CLAUDE.md.bak.*"))
+    assert len(backups) == 1
+    assert backups[0].read_text(encoding="utf-8") == "用户原文件"
+
+
+def test_install_copy_mode(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    code, report = run_json(capsys, ["install", "--copy", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert all(item["mode"] == "copy" for item in report["results"])
+    for path in targets(home).values():
+        assert not path.is_symlink()
+        assert path.read_text(encoding="utf-8") == SOURCE_TEXT
+    assert sa.main(["status"], home=home, source=source) == sa.EXIT_OK
+
+
+def test_install_falls_back_to_copy(tmp_path, capsys, monkeypatch):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    def broken_symlink(*args, **kwargs):
+        raise OSError("symlink 不可用")
+
+    monkeypatch.setattr(sa.os, "symlink", broken_symlink)
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert all(item["mode"] == "copy" for item in report["results"])
+    for path in targets(home).values():
+        assert not path.is_symlink()
+        assert path.read_text(encoding="utf-8") == SOURCE_TEXT
+
+
+@posix_only
+def test_sync_repairs_broken_links(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
+    capsys.readouterr()
+
+    targets(home)["hub"].unlink()
+    code, report = run_json(capsys, ["sync", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is True
+    assert targets(home)["hub"].is_symlink()
+    assert targets(home)["codex"].is_symlink()
+    assert targets(home)["claude"].is_symlink()
+
+
+def test_sync_refreshes_stale_copy(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install", "--copy"], home=home, source=source) == sa.EXIT_OK
+
+    source.write_text(SOURCE_TEXT + "\n新增规则\n", encoding="utf-8")
+    capsys.readouterr()
+    code, report = run_json(capsys, ["sync", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is True
+    for path in targets(home).values():
+        assert "新增规则" in path.read_text(encoding="utf-8")
+
+
+def test_sync_conflict_requires_force(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install", "--copy"], home=home, source=source) == sa.EXIT_OK
+
+    claude = targets(home)["claude"]
+    claude.write_text("用户改过", encoding="utf-8")
+    capsys.readouterr()
+
+    code, report = run_json(capsys, ["sync", "--json"], home, source)
+    assert code == sa.EXIT_CONFLICT
+    assert claude.read_text(encoding="utf-8") == "用户改过"
+
+    code, report = run_json(capsys, ["sync", "--force", "--json"], home, source)
+    assert code == sa.EXIT_OK
+    assert "测试全局规则" in claude.read_text(encoding="utf-8")
+    assert list(claude.parent.glob("CLAUDE.md.bak.*"))
+
+
+def test_status_reports_missing(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    code, report = run_json(capsys, ["status", "--json"], home, source)
+
+    assert code == sa.EXIT_ERROR
+    assert report["ok"] is False
+    assert all(item["status"] == "missing" for item in report["results"])
+
+
+def test_status_reports_stale_copy(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install", "--copy"], home=home, source=source) == sa.EXIT_OK
+
+    source.write_text(SOURCE_TEXT + "\n更新\n", encoding="utf-8")
+    capsys.readouterr()
+    code, report = run_json(capsys, ["status", "--json"], home, source)
+
+    assert code == sa.EXIT_ERROR
+    assert any(item["status"] == "stale" for item in report["results"])
+
+
+def test_status_human_output(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install", "--copy"], home=home, source=source) == sa.EXIT_OK
+    capsys.readouterr()
+
+    code = sa.main(["status"], home=home, source=source)
+
+    out = capsys.readouterr().out
+    assert code == sa.EXIT_OK
+    assert "ok: true" in out
+    assert "changed: false" in out
+
+
+def test_uninstall_removes_and_restores_backup(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    claude = home / ".claude" / "CLAUDE.md"
+    claude.parent.mkdir(parents=True)
+    claude.write_text("旧配置", encoding="utf-8")
+    assert sa.main(["install", "--force"], home=home, source=source) == sa.EXIT_OK
+    capsys.readouterr()
+
+    code, report = run_json(capsys, ["uninstall", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is True
+    assert claude.read_text(encoding="utf-8") == "旧配置"
+    assert not (home / ".agents" / "AGENTS.md").exists()
+    assert not (home / ".codex" / "AGENTS.md").exists()
+
+
+def test_uninstall_leaves_foreign_file(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    claude = home / ".claude" / "CLAUDE.md"
+    claude.parent.mkdir(parents=True)
+    claude.write_text("别人的文件", encoding="utf-8")
+
+    code, report = run_json(capsys, ["uninstall", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is False
+    assert claude.read_text(encoding="utf-8") == "别人的文件"
+    assert report["results"][1]["action"] == "left"
+
+
+def test_uninstall_dry_run_keeps_files(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
+    capsys.readouterr()
+
+    code, report = run_json(capsys, ["uninstall", "--dry-run", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is False
+    assert (home / ".agents" / "AGENTS.md").exists()
+
+
+@posix_only
+def test_uninstall_leaves_foreign_symlink(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    claude = home / ".claude" / "CLAUDE.md"
+    claude.parent.mkdir(parents=True)
+    other = tmp_path / "other.md"
+    other.write_text("x", encoding="utf-8")
+    os.symlink(other, claude)
+
+    code, report = run_json(capsys, ["uninstall", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert claude.is_symlink()
+    claude_result = next(item for item in report["results"] if item["name"] == "claude")
+    assert "未删除" in claude_result["detail"]
+
+
+@posix_only
+def test_foreign_symlink_is_conflict(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    claude = home / ".claude" / "CLAUDE.md"
+    claude.parent.mkdir(parents=True)
+    os.symlink(tmp_path / "elsewhere.md", claude)
+
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_CONFLICT
+    assert any(
+        item["name"] == "claude" and item["status"] == "conflict" for item in report["results"]
+    )
+
+
+def test_directory_at_target_is_conflict(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    claude = home / ".claude" / "CLAUDE.md"
+    claude.mkdir(parents=True)
+
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_CONFLICT
+    assert any(
+        item["name"] == "claude" and item["detail"].startswith("已存在的路径")
+        for item in report["results"]
+    )
+
+
+def test_dry_run_makes_no_changes(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    code, report = run_json(capsys, ["install", "--dry-run", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["dry_run"] is True
+    assert report["changed"] is False
+    assert not (home / ".agents" / "AGENTS.md").exists()
+
+
+def test_missing_source_returns_error(tmp_path, capsys):
+    home = tmp_path / "home"
+    source = tmp_path / "nope.md"
+
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_ERROR
+    assert "源文件不存在" in capsys.readouterr().err
+
+    assert sa.main(["status"], home=home, source=source) == sa.EXIT_ERROR
+    assert "源文件不存在" in capsys.readouterr().err
+
+
+def test_backup_path_avoids_collision(tmp_path):
+    path = tmp_path / "AGENTS.md"
+    path.write_text("x", encoding="utf-8")
+    now = datetime(2026, 11, 26, 21, 0, 0)
+
+    first = sa.backup_path(path, now)
+    first.write_text("1", encoding="utf-8")
+    second = sa.backup_path(path, now)
+
+    assert first != second
+    assert second.name.endswith("-2")
+
+
+def test_human_output_mentions_conflict(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    claude = home / ".claude" / "CLAUDE.md"
+    claude.parent.mkdir(parents=True)
+    claude.write_text("x", encoding="utf-8")
+
+    code = sa.main(["install"], home=home, source=source)
+
+    out = capsys.readouterr().out
+    assert code == sa.EXIT_CONFLICT
+    assert "[conflict]" in out
+    assert "--force" in out
+
+
+def test_inspect_reports_ok_for_copy_and_symlink(tmp_path):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
+
+    states = [sa.inspect(target, source, home) for target in sa.build_targets(home)]
+
+    assert all(state.status == sa.OK for state in states)
+
+
+def test_build_targets_order(tmp_path):
+    names = [target.name for target in sa.build_targets(tmp_path)]
+    assert names == ["hub", "codex", "claude"]
+
+
+@posix_only
+def test_inspect_accepts_relative_symlink(tmp_path):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
+
+    claude = targets(home)["claude"]
+    claude.unlink()
+    os.symlink("../.agents/AGENTS.md", claude)
+
+    state = sa.inspect(sa.build_targets(home)[2], source, home)
+
+    assert state.status == sa.OK
+
+
+@posix_only
+def test_uninstall_removes_relative_symlink(tmp_path):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
+
+    claude = targets(home)["claude"]
+    claude.unlink()
+    os.symlink("../.agents/AGENTS.md", claude)
+
+    assert sa.main(["uninstall"], home=home, source=source) == sa.EXIT_OK
+    assert not claude.is_symlink()
+
+
+def test_install_force_dry_run_with_conflict(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    claude = home / ".claude" / "CLAUDE.md"
+    claude.parent.mkdir(parents=True)
+    claude.write_text("x", encoding="utf-8")
+
+    code, report = run_json(capsys, ["install", "--force", "--dry-run", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is False
+    assert claude.read_text(encoding="utf-8") == "x"
+    assert not list(claude.parent.glob("CLAUDE.md.bak.*"))
+
+
+def test_human_output_dry_run(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    code = sa.main(["install", "--dry-run"], home=home, source=source)
+
+    out = capsys.readouterr().out
+    assert code == sa.EXIT_OK
+    assert "dry-run" in out
+
+
+def test_is_managed_rejects_directory(tmp_path):
+    directory = tmp_path / "dir"
+    directory.mkdir()
+    assert sa._is_managed(directory) is False
+
+
+@posix_only
+def test_is_managed_rejects_symlink(tmp_path):
+    link = tmp_path / "link"
+    os.symlink(tmp_path / "missing", link)
+    assert sa._is_managed(link) is False
+
+
+def test_is_managed_returns_false_on_read_error(tmp_path, monkeypatch):
+    path = tmp_path / "AGENTS.md"
+    path.write_text("x", encoding="utf-8")
+
+    def boom(*args, **kwargs):
+        raise OSError("read failed")
+
+    monkeypatch.setattr(Path, "read_text", boom)
+    assert sa._is_managed(path) is False
+
+
+def test_read_text_raises_setup_error(tmp_path):
+    directory = tmp_path / "dir"
+    directory.mkdir()
+    with pytest.raises(sa.SetupError):
+        sa._read_text(directory)
+
+
+def test_same_path_falls_back_when_resolve_fails():
+    class BrokenPath:
+        def resolve(self):
+            raise OSError("boom")
+
+        def absolute(self):
+            return Path("/tmp/fallback")
+
+    assert sa._same_path(BrokenPath(), BrokenPath()) is True
+
+
+def test_remove_raises_setup_error(tmp_path):
+    directory = tmp_path / "dir"
+    directory.mkdir()
+    with pytest.raises(sa.SetupError):
+        sa._remove(directory)
+
+
+def test_make_backup_raises_setup_error(tmp_path):
+    blocker = tmp_path / "blocker"
+    blocker.write_text("x", encoding="utf-8")
+    with pytest.raises(sa.SetupError):
+        sa.make_backup(blocker / "AGENTS.md")
+
+
+def test_inspect_readlink_failure(tmp_path, monkeypatch):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
+
+    def boom(path):
+        raise OSError("readlink failed")
+
+    monkeypatch.setattr(sa.os, "readlink", boom)
+    state = sa.inspect(sa.build_targets(home)[0], source, home)
+
+    assert state.status == sa.BROKEN
+    assert "无法读取链接" in state.detail
+
+
+def test_install_copy_failure_returns_error(tmp_path, capsys, monkeypatch):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    def boom(*args, **kwargs):
+        raise OSError("copy failed")
+
+    monkeypatch.setattr(sa.shutil, "copy2", boom)
+    code = sa.main(["install", "--copy"], home=home, source=source)
+
+    assert code == sa.EXIT_ERROR
+    assert "写入" in capsys.readouterr().err
+
+
+def test_install_parent_failure_returns_error(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".agents").write_text("not a dir", encoding="utf-8")
+
+    code = sa.main(["install"], home=home, source=source)
+
+    assert code == sa.EXIT_ERROR
+    assert "父目录" in capsys.readouterr().err

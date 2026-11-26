@@ -1,0 +1,5 @@
+interface:
+  display_name: "Log Audit"
+  short_description: "审查代码日志打印的完备性与正确性：出入参、外部调用、错误路径、级别与内容"
+policy:
+  allow_implicit_invocation: false

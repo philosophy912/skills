@@ -1,13 +1,12 @@
 [project]
 name = "philosophy-skills"
 version = "0.1.0"
-description = "跨 Claude Code / Codex / OpenCode 的个人 skill 能力包，通过 npx skills 安装"
+description = "个人 agent skill 仓库：全局 AGENTS.md 安装器与后续自有 skill"
 readme = "README.md"
 license = { file = "LICENSE" }
-authors = [{ name = "philosophy" }]
+authors = [{ name = "philosophy912" }]
 
-# 本项目通过 `npx skills add` 安装到各 agent，无需打包成 wheel。
-# pyproject.toml 保留为元信息 + 测试/覆盖率/lint 配置。
+# 通过 `npx skills add` 安装到各 agent，不打包成 wheel。
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
@@ -16,7 +15,7 @@ build-backend = "setuptools.build_meta"
 py-modules = []
 
 # ---------------------------------------------------------------------------
-# pytest
+# pytest：全仓覆盖率门槛 90%
 # ---------------------------------------------------------------------------
 [tool.pytest.ini_options]
 testpaths = ["skills"]
@@ -27,7 +26,6 @@ addopts = ["--cov", "--cov-report=term-missing", "--cov-fail-under=90", "--timeo
 
 # ---------------------------------------------------------------------------
 # ruff
-# 按 Python 3.10（仓库最低目标）配置，行宽 100 匹配现有代码风格。
 # ---------------------------------------------------------------------------
 [tool.ruff]
 target-version = "py310"
@@ -36,30 +34,30 @@ extend-exclude = ["__pycache__"]
 
 [tool.ruff.lint]
 select = [
-    "E",     # pycodestyle errors
-    "F",     # pyflakes (unused imports etc.)
-    "W",     # pycodestyle warnings
-    "I",     # isort (import ordering)
-    "B",     # flake8-bugbear
-    "C4",    # flake8-comprehensions
-    "UP",    # pyupgrade
-    "SIM",   # flake8-simplify
-    "RUF",   # ruff-specific checks
+    "E",
+    "F",
+    "W",
+    "I",
+    "B",
+    "C4",
+    "UP",
+    "SIM",
+    "RUF",
 ]
 ignore = [
-    "E501",   # line too long — 由 ruff format 处理
-    "RUF001", # 中文 f-string 全角标点
-    "RUF002", # 中文 docstring 全角标点
-    "RUF003", # 中文注释全角标点
-    "UP009",  # UTF-8 coding comment — 不强制删除
-    "SIM105", # try-except-pass 改 contextlib.suppress — 脚本风格自由
-    "SIM103", # return bool(cond) — 显式 if/else 更可读
-    "SIM108", # 三元表达式 — 非强制
-    "SIM110", # any() / for-else — 非强制
-    "SIM117", # 合并嵌套 with — 非强制
-    "C408",   # dict() 改字面量 — 非强制
-    "RUF005", # list + [...] 合并 — 非强制
-    "RUF012", # 测试类 class-var 允许定义为可变默认值
+    "E501",
+    "RUF001",
+    "RUF002",
+    "RUF003",
+    "UP009",
+    "SIM105",
+    "SIM103",
+    "SIM108",
+    "SIM110",
+    "SIM117",
+    "C408",
+    "RUF005",
+    "RUF012",
 ]
 
 [tool.ruff.lint.isort]
@@ -73,13 +71,12 @@ line-ending = "lf"
 
 # ---------------------------------------------------------------------------
 # coverage
-# 每个 skill 脚本覆盖率必须 ≥90%（见 docs/spec/testing-guide.md）。
 # ---------------------------------------------------------------------------
 [tool.coverage.run]
 branch = true
 source = ["."]
 relative_files = true
-omit = ["**/tests/**", "**/conftest.py", "**/__init__.py", "temp/*", ".claude/*", "docs/*"]
+omit = ["**/tests/**", "**/conftest.py", "**/__init__.py", "temp/*"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = false

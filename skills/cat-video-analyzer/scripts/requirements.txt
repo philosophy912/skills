@@ -1,6 +1,0 @@
-# cat-video-analyzer 依赖
-# 第三方 Python 包（pip 安装）：
-Pillow>=10.0  # 帧去重 + 运动检测预筛（缺失时 prefilter 报错、extract 降级为不去重）
-#
-# 系统级依赖（不在 pip 管理，需手动安装）：
-# ffmpeg — 抽帧必需，见 SKILL.md 的 doctor 章节
