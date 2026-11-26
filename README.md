@@ -8,8 +8,10 @@ Claude Code / Codex。当前包含 `setup-philosophy-agents`（把全局 AGENTS.
 ## 安装
 
 ```bash
-npx skills add philosophy912/skills -g --agent claude-code codex
+npx skills add philosophy912/skills -g -s '*' -a claude-code codex -y
 ```
+
+`-g` 全局安装，`-s '*'` 安装全部 skill，`-a` 指定 agent，`-y` 免确认。
 
 装完后在 agent 里运行：
 
@@ -46,11 +48,17 @@ DSH / DSH-TUI 原生读取 `~/.agents/AGENTS.md`，不需要额外链接。
 - Windows：先尝试软链，失败自动降级为复制，用 `sync` 刷新内容。
 - `--copy` 可在任何平台强制复制模式。
 
-### 更新
+### 升级
+
+重新执行安装命令，拉取本仓库全部 skill 的最新版本：
 
 ```bash
-npx skills update
-# 复制模式（Windows）需要再同步一次
+npx skills add philosophy912/skills -g -s '*' -a claude-code codex -y
+```
+
+复制模式（Windows）需要再同步一次：
+
+```bash
 /setup-philosophy-agents sync
 ```
 
@@ -62,7 +70,7 @@ Unix 软链模式下，`npx skills update` 后无需额外操作。
 
 ## editing-docs
 
-改已有文档：围绕读者的任务重排，把必需的引用写进正文，删到比原文短。和 `writing-docs` 的分工：新写走那边，改旧稿走这边。
+改已有文档：先和用户确认文档要承担什么，再按读者的任务重排整体结构，最后才改语言、还引用债、删到更短。和 `writing-docs` 的分工：新写走那边，改旧稿走这边。
 
 ## audit-docs
 
