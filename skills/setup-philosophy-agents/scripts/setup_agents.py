@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-MANAGED_MARKER = "<!-- 由 setup-agents 管理"
+MANAGED_MARKER = "<!-- 由 setup-philosophy-agents 管理"
 DEFAULT_SOURCE = Path(__file__).resolve().parent.parent / "AGENTS.md"
 
 OK = "ok"

@@ -1,4 +1,4 @@
-<!-- 由 setup-agents 管理；修改请编辑 skills/setup-agents/AGENTS.md -->
+<!-- 由 setup-philosophy-agents 管理；修改请编辑 skills/setup-philosophy-agents/AGENTS.md -->
 
 # 全局工作规则
 
@@ -51,4 +51,4 @@
 |---|---|
 | `writing-docs` | 写人读的技术文档（技术方案、架构说明、模块设计）：先大纲，问答填内容，再修剪。 |
 | `log-audit` | 审计代码日志的完备性与正确性：关键函数出入参、外部调用、错误路径、级别与内容；只出报告不改代码。 |
-| `setup-agents` | 安装 / 同步 / 检查 / 卸载本全局规则文件。 |
+| `setup-philosophy-agents` | 安装 / 同步 / 检查 / 卸载本全局规则文件。 |

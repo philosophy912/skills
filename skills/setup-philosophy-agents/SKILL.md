@@ -1,10 +1,10 @@
 ---
-name: setup-agents
+name: setup-philosophy-agents
 description: 安装并同步全局 AGENTS.md 到 Claude Code、Codex、DSH / DSH-TUI。首次接管全局指令文件、修复断链、Windows 复制模式同步、卸载恢复时使用。
 disable-model-invocation: true
 ---
 
-# setup-agents
+# setup-philosophy-agents
 
 把本 skill 包内的 `AGENTS.md` 安装为所有 agent 的全局指令文件。
 

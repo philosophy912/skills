@@ -1,5 +1,5 @@
 interface:
-  display_name: "Setup Agents"
+  display_name: "Setup Philosophy Agents"
   short_description: "安装并同步全局 AGENTS.md"
 policy:
   allow_implicit_invocation: false

@@ -1,7 +1,7 @@
 # philosophy-skills
 
 个人 agent skill 仓库，通过 [`npx skills`](https://github.com/vercel-labs/skills) 安装到
-Claude Code / Codex。当前包含 `setup-agents`（把全局 AGENTS.md 安装到各 agent 的配置目录）
+Claude Code / Codex。当前包含 `setup-philosophy-agents`（把全局 AGENTS.md 安装到各 agent 的配置目录）
 和 `writing-docs`（技术文档的写作流程与模板）、`log-audit`（代码日志审查）。
 
 ## 安装
@@ -13,13 +13,13 @@ npx skills add philosophy912/skills -g --agent claude-code codex
 装完后在 agent 里运行：
 
 ```text
-/setup-agents install
+/setup-philosophy-agents install
 ```
 
 `~/.agents/AGENTS.md` 会被建好；Claude Code 与 Codex 各拿到一条指向它的链接。
 DSH / DSH-TUI 原生读取 `~/.agents/AGENTS.md`，不需要额外链接。
 
-## setup-agents
+## setup-philosophy-agents
 
 | 命令 | 作用 |
 |------|------|
@@ -50,7 +50,7 @@ DSH / DSH-TUI 原生读取 `~/.agents/AGENTS.md`，不需要额外链接。
 ```bash
 npx skills update
 # 复制模式（Windows）需要再同步一次
-/setup-agents sync
+/setup-philosophy-agents sync
 ```
 
 Unix 软链模式下，`npx skills update` 后无需额外操作。
@@ -78,7 +78,7 @@ ruff format skills/ --check
 
 ```
 skills/
-├── setup-agents/
+├── setup-philosophy-agents/
 │   ├── SKILL.md             # agent 入口
 │   ├── agents/openai.yaml   # Codex 元数据
 │   ├── AGENTS.md            # 全局指令源文件

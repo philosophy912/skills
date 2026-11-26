@@ -5,15 +5,15 @@
 ## 项目是什么
 
 `philosophy-skills` 是个人 skill 仓库，通过 `npx skills` 安装到 Claude Code / Codex。
-本仓库当前包含 `setup-agents`：把全局 AGENTS.md 安装到各 agent 的配置目录。
+本仓库当前包含 `setup-philosophy-agents`：把全局 AGENTS.md 安装到各 agent 的配置目录。
 
-全局 AGENTS.md 的源文件是 `skills/setup-agents/AGENTS.md`。不要直接修改安装产物
+全局 AGENTS.md 的源文件是 `skills/setup-philosophy-agents/AGENTS.md`。不要直接修改安装产物
 （`~/.agents/AGENTS.md`、`~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`）。
 
 ## 仓库结构
 
 ```
-skills/setup-agents/
+skills/setup-philosophy-agents/
 ├── SKILL.md             # agent 入口（user-invoked）
 ├── agents/openai.yaml   # Codex 元数据
 ├── AGENTS.md            # 全局指令源文件
@@ -33,7 +33,7 @@ skills/setup-agents/
 ## 常用命令
 
 ```bash
-cd skills/setup-agents
+cd skills/setup-philosophy-agents
 python3 scripts/setup_agents.py status
 python3 scripts/setup_agents.py install --dry-run
 python3 scripts/setup_agents.py install
@@ -43,6 +43,6 @@ python3 scripts/setup_agents.py uninstall --dry-run
 
 ## 修改 AGENTS.md 后
 
-1. 编辑 `skills/setup-agents/AGENTS.md`。
+1. 编辑 `skills/setup-philosophy-agents/AGENTS.md`。
 2. Unix 软链模式无需操作；复制模式执行 `sync`。
 3. 跑测试确认未破坏安装逻辑。
