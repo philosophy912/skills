@@ -2,7 +2,8 @@
 
 个人 agent skill 仓库，通过 [`npx skills`](https://github.com/vercel-labs/skills) 安装到
 Claude Code / Codex。当前包含 `setup-philosophy-agents`（把全局 AGENTS.md 安装到各 agent 的配置目录）
-和 `writing-docs`（技术文档的写作流程与模板）、`editing-docs`（改写已有文档）、`log-audit`（代码日志审查）。
+和 `writing-docs`（技术文档的写作流程与模板）、`editing-docs`（改写已有文档）、
+`audit-docs`（技术文档审计）、`log-audit`（代码日志审查）。
 
 ## 安装
 
@@ -63,6 +64,11 @@ Unix 软链模式下，`npx skills update` 后无需额外操作。
 
 改已有文档：围绕读者的任务重排，把必需的引用写进正文，删到比原文短。和 `writing-docs` 的分工：新写走那边，改旧稿走这边。
 
+## audit-docs
+
+审计技术文档的三个维度：文档之间、文档与代码/配置之间是否冲突；目标读者能否读懂并做完他的事；
+技术要求是否可实现。非技术文档跳过。只出报告不改文档。
+
 ## log-audit
 
 逐条审计代码日志：关键函数出入参、外部调用、错误路径是否留痕，级别、内容、性能是否得当。只出报告不改代码。
@@ -99,6 +105,11 @@ skills/
 │   ├── agents/openai.yaml
 │   └── references/
 │       └── rewrite-examples.md  # 四类路障的改稿示例
+├── audit-docs/
+│   ├── SKILL.md
+│   ├── agents/openai.yaml
+│   └── references/
+│       └── audit-rules.md   # 冲突、可理解、可实现三维度审查规则
 └── log-audit/
     ├── SKILL.md
     ├── agents/openai.yaml

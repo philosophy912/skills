@@ -1,0 +1,5 @@
+interface:
+  display_name: "Audit Docs"
+  short_description: "审计技术文档：文档间是否冲突、读者能否读懂、技术是否可实现"
+policy:
+  allow_implicit_invocation: false
