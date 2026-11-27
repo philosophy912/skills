@@ -1,6 +1,6 @@
 ---
 name: setup-philosophy-agents
-description: 安装并同步全局 AGENTS.md 到 Claude Code、Codex、DSH / DSH-TUI。首次接管全局指令文件、修复断链、Windows 复制模式同步、卸载恢复时使用。
+description: 安装并同步全局 AGENTS.md 到 Claude Code、Codex、DSH / DSH-TUI。首次接管全局指令文件、修复失效链接、Windows 复制模式同步、卸载恢复时使用。
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 | 目标 | 路径 |
 |------|------|
-| 枢纽 | `~/.agents/AGENTS.md` |
+| 总入口 | `~/.agents/AGENTS.md` |
 | Codex | `~/.codex/AGENTS.md` |
 | Claude Code | `~/.claude/CLAUDE.md` |
 | DSH / DSH-TUI | 原生读取 `~/.agents/AGENTS.md`，无需额外链接 |
@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 - 首次安装，或换机器后需要铺开全局规则
 - 修改 `AGENTS.md` 后需要同步到复制模式的目标（Windows）
-- 断链、文件被覆盖、需要检查安装状态
+- 链接失效、文件被覆盖、需要检查安装状态
 - 需要卸载并恢复旧配置
 
 ## 命令
@@ -35,7 +35,7 @@ python3 scripts/setup_agents.py uninstall
 
 - `install`：创建链接/副本；冲突时退出码 2（处理见「冲突处理」）。
 - `status`：只读检查，退出码 0 表示全部就绪。
-- `sync`：修复断链、刷新复制模式内容；冲突处理同上。
+- `sync`：修复失效链接、刷新复制模式内容；冲突处理同上。
 - `uninstall`：移除本工具创建的文件，恢复最近一次备份。
 - 通用参数：`--dry-run`、`--json`、`--copy`。
 
