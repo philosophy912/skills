@@ -1,6 +1,6 @@
 ---
 name: setup-philosophy-agents
-description: 安装并同步全局 AGENTS.md 到 Claude Code、Codex、DSH / DSH-TUI。首次接管全局指令文件、修复失效链接、Windows 复制模式同步、卸载恢复时使用。
+description: 安装并同步全局 AGENTS.md 到 Claude Code、Codex、DSH / DSH-TUI；支持状态检查与卸载恢复。
 disable-model-invocation: true
 ---
 
