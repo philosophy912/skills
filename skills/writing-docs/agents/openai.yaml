@@ -2,4 +2,4 @@ interface:
   display_name: "Writing Docs"
   short_description: "写给人读的技术文档：先大纲、问答填内容、再修剪"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

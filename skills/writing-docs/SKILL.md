@@ -1,7 +1,6 @@
 ---
 name: writing-docs
-description: 写给人读的技术文档：先大纲、问答填内容、再修剪。
-disable-model-invocation: true
+description: 写人读的技术文档（技术方案、架构说明、模块设计）：先大纲，问答填内容，再修剪。用户要新写技术文档时使用。
 ---
 
 # writing-docs

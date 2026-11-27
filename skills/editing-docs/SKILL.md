@@ -1,7 +1,6 @@
 ---
 name: editing-docs
-description: 改写已有文档：先确认文档要做什么，再按读者的任务重排结构，最后才是语言。
-disable-model-invocation: true
+description: 改写已有文档：先确认文档要做什么，再按读者的任务重排结构，最后才是语言。用户要修改、重排、精简已有文档时使用。
 ---
 
 # editing-docs
