@@ -46,3 +46,17 @@ python3 scripts/setup_agents.py uninstall --dry-run
 1. 编辑 `skills/setup-philosophy-agents/AGENTS.md`。
 2. Unix 软链模式无需操作；复制模式执行 `sync`。
 3. 跑测试确认未破坏安装逻辑。
+
+## Agent skills
+
+### Issue tracker
+
+本仓库 issue 用 GitHub Issues 跟踪，经 `gh` CLI 操作。详见 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+使用五个默认 triage 标签（标签名即角色名）。详见 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+single-context 布局：根目录 `GLOSSARY.md` + `docs/adr/`。读取规则见 `docs/agents/domain.md`。
