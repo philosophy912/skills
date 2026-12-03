@@ -10,12 +10,20 @@ import setup_agents as sa
 
 SOURCE_TEXT = sa.MANAGED_MARKER + "\n\n# 测试全局规则\n\n## 0. 简洁\n"
 
+LOCAL_TEMPLATE_TEXT = "# 本机专属规则\n\n<!--\n只写本机环境信息。\n-->\n"
+
 
 def make_source(tmp_path: Path, text: str = SOURCE_TEXT) -> Path:
     source = tmp_path / "skill" / "AGENTS.md"
     source.parent.mkdir(parents=True, exist_ok=True)
     source.write_text(text, encoding="utf-8")
     return source
+
+
+def make_local_template(source: Path, text: str = LOCAL_TEMPLATE_TEXT) -> Path:
+    template = source.parent / "LOCAL.md"
+    template.write_text(text, encoding="utf-8")
+    return template
 
 
 def targets(home: Path) -> dict[str, Path]:
@@ -519,3 +527,196 @@ def test_install_parent_failure_returns_error(tmp_path, capsys):
 
     assert code == sa.EXIT_ERROR
     assert "父目录" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# 本机专属规则 LOCAL.md
+# ---------------------------------------------------------------------------
+
+
+def test_install_creates_local_from_template(tmp_path, capsys):
+    source = make_source(tmp_path)
+    make_local_template(source)
+    home = tmp_path / "home"
+
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is True
+    local = report["local"]
+    assert local["action"] == sa.LOCAL_CREATED
+    assert local["status"] == sa.LOCAL_EMPTY
+    target = home / ".agents" / "LOCAL.md"
+    assert local["path"] == str(target)
+    assert target.read_text(encoding="utf-8") == LOCAL_TEMPLATE_TEXT
+
+
+def test_install_never_overwrites_existing_local(tmp_path, capsys):
+    source = make_source(tmp_path)
+    make_local_template(source)
+    home = tmp_path / "home"
+    target = home / ".agents" / "LOCAL.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("# 我的本机规则\n\n私有 skill 包在 ~/dev/skills/\n", encoding="utf-8")
+
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["local"]["action"] == sa.LOCAL_KEPT
+    assert report["local"]["status"] == sa.LOCAL_FILLED
+    assert "私有 skill 包" in target.read_text(encoding="utf-8")
+
+
+def test_install_skips_local_when_template_missing(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["local"]["action"] == sa.LOCAL_NO_TEMPLATE
+    assert not (home / ".agents" / "LOCAL.md").exists()
+
+
+def test_install_dry_run_does_not_create_local(tmp_path, capsys):
+    source = make_source(tmp_path)
+    make_local_template(source)
+    home = tmp_path / "home"
+
+    code, report = run_json(capsys, ["install", "--dry-run", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["changed"] is False
+    assert report["local"]["action"] == sa.LOCAL_WOULD_CREATE
+    assert not (home / ".agents" / "LOCAL.md").exists()
+
+
+def test_sync_creates_local_when_missing(tmp_path, capsys):
+    source = make_source(tmp_path)
+    make_local_template(source)
+    home = tmp_path / "home"
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
+    capsys.readouterr()
+    (home / ".agents" / "LOCAL.md").unlink()
+
+    code, report = run_json(capsys, ["sync", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["local"]["action"] == sa.LOCAL_CREATED
+    assert (home / ".agents" / "LOCAL.md").exists()
+
+
+def test_status_reports_local_missing(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    code, report = run_json(capsys, ["status", "--json"], home, source)
+
+    assert code == sa.EXIT_ERROR
+    assert report["local"]["status"] == sa.LOCAL_MISSING
+    assert report["local"]["action"] == sa.LOCAL_NONE
+
+
+def test_status_reports_local_filled(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    target = home / ".agents" / "LOCAL.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("# 本机专属规则\n\n## 私有 skill 包\n\n见 ~/dev/skills/\n", encoding="utf-8")
+
+    code, report = run_json(capsys, ["status", "--json"], home, source)
+
+    assert code == sa.EXIT_ERROR
+    assert report["local"]["status"] == sa.LOCAL_FILLED
+
+
+def test_status_does_not_create_local(tmp_path, capsys):
+    source = make_source(tmp_path)
+    make_local_template(source)
+    home = tmp_path / "home"
+
+    sa.main(["status"], home=home, source=source)
+    capsys.readouterr()
+
+    assert not (home / ".agents" / "LOCAL.md").exists()
+
+
+def test_uninstall_keeps_local(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
+    capsys.readouterr()
+    target = home / ".agents" / "LOCAL.md"
+    target.write_text("# 我的本机规则\n", encoding="utf-8")
+
+    code, report = run_json(capsys, ["uninstall", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    assert report["local"]["action"] == sa.LOCAL_KEPT
+    assert "未删除" in report["local"]["detail"]
+    assert target.exists()
+
+
+def test_local_status_treats_comment_only_as_empty(tmp_path):
+    path = tmp_path / "LOCAL.md"
+    path.write_text("# 标题\n\n<!--\n只有注释\n-->\n", encoding="utf-8")
+
+    assert sa.local_status(path) == sa.LOCAL_EMPTY
+
+
+def test_local_status_treats_blank_file_as_empty(tmp_path):
+    path = tmp_path / "LOCAL.md"
+    path.write_text("<!--\n只有注释\n-->\n\n\n", encoding="utf-8")
+
+    assert sa.local_status(path) == sa.LOCAL_EMPTY
+
+
+def test_local_status_treats_heading_only_as_empty(tmp_path):
+    path = tmp_path / "LOCAL.md"
+    path.write_text("# 标题\n\n## 二级标题\n", encoding="utf-8")
+
+    assert sa.local_status(path) == sa.LOCAL_EMPTY
+
+
+def test_local_status_read_error_is_missing(tmp_path, monkeypatch):
+    path = tmp_path / "LOCAL.md"
+    path.write_text("x", encoding="utf-8")
+
+    def boom(*args, **kwargs):
+        raise OSError("read failed")
+
+    monkeypatch.setattr(Path, "read_text", boom)
+    assert sa.local_status(path) == sa.LOCAL_MISSING
+
+
+def test_ensure_local_reports_write_error(tmp_path, monkeypatch):
+    target = tmp_path / "home" / ".agents" / "LOCAL.md"
+    template = tmp_path / "skill" / "LOCAL.md"
+    template.parent.mkdir(parents=True)
+    template.write_text(LOCAL_TEMPLATE_TEXT, encoding="utf-8")
+
+    def boom(*args, **kwargs):
+        raise OSError("copy failed")
+
+    monkeypatch.setattr(sa.shutil, "copy2", boom)
+    with pytest.raises(sa.SetupError):
+        sa.ensure_local(target, template, dry_run=False)
+
+
+def test_local_template_follows_source_directory(tmp_path):
+    source = make_source(tmp_path)
+
+    assert sa.local_template(source) == tmp_path / "skill" / "LOCAL.md"
+    assert sa.local_target(tmp_path / "home") == tmp_path / "home" / ".agents" / "LOCAL.md"
+
+
+def test_human_output_shows_local(tmp_path, capsys):
+    source = make_source(tmp_path)
+    make_local_template(source)
+    home = tmp_path / "home"
+
+    sa.main(["install"], home=home, source=source)
+
+    out = capsys.readouterr().out
+    assert "local:" in out
+    assert "已创建空骨架" in out

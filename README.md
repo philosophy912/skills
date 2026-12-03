@@ -42,6 +42,16 @@ DSH / DSH-TUI 原生读取 `~/.agents/AGENTS.md`，不需要额外链接。
 | Claude Code | `~/.claude/CLAUDE.md` |
 | DSH / DSH-TUI | 原生读取 `~/.agents/AGENTS.md` |
 
+### 本机专属规则
+
+`AGENTS.md` 是所有人共用的全局规则；只属于这台机器的信息（私有 skill 包路径、凭据位置、本机脚本入口）写在 `~/.agents/LOCAL.md`。
+
+- 安装时若该文件不存在，脚本会用 skill 内的空骨架模板创建一份；**已存在则不覆盖**。
+- 全局规则里有一节指向它：存在则先读它再执行全局规则，冲突时以它为准。
+- `status` 报告它的状态（`不存在` / `已创建未填写` / `已填写`）；`uninstall` 不删除它。
+
+该文件不进仓库。放在 skill 目录里会随 `npx skills add` 的整目录覆盖而丢失，所以落在 `~/.agents/` 下。
+
 ### 平台
 
 - macOS / Linux / WSL：默认软链。
@@ -100,6 +110,7 @@ skills/
 │   ├── SKILL.md             # agent 入口
 │   ├── agents/openai.yaml   # Codex 元数据
 │   ├── AGENTS.md            # 全局指令源文件
+│   ├── LOCAL.md             # 本机专属规则的空骨架模板
 │   ├── scripts/
 │   │   └── setup_agents.py
 │   └── tests/
