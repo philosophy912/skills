@@ -69,3 +69,39 @@ agent 不自行 commit；项目的 AGENTS.md 另有规定时从其规定。
 |---|---|
 | `log-audit` | 审计代码日志的完备性与正确性：关键函数出入参、外部调用、错误路径、级别与内容；只出报告不改代码。 |
 | `setup-philosophy-agents` | 安装 / 同步 / 检查 / 卸载本全局规则文件。 |
+
+## 本机技能包：coc_skills
+
+`/Users/lizhe/Downloads/bicv/coc_skills` 下是一套已按本机配置好的 skill，凭据在 `~/.bicv/skills/<skill>.json`（多数 skill 首次使用前可用 `<skill 目录>/scripts/system_config.py check` 自检）。
+
+这些 skill **未安装**到 `~/.claude/skills` / `~/.agents/skills`，不要用 Skill 工具调用。需要时先读 `skills/<name>/SKILL.md`，脚本直接从仓库路径执行：
+
+```bash
+python3 /Users/lizhe/Downloads/bicv/coc_skills/skills/<name>/scripts/<入口>.py --help
+```
+
+跨 skill 依赖（如 `jenkins-analysis` → `jenkins-restapi`、`new-api-report` → `postgres-handler`、`active-bug-board` → `email-handler`）会自动探测仓库内的兄弟目录，无需安装。
+
+| skill | 用途 | 入口 |
+|---|---|---|
+| `active-bug-board` | 多禅道空间激活 Bug 分布明细报表 + 图文 HTML 邮件 | `scripts/active_bug_board.py` |
+| `bug-analysis` | 测试组缺陷周报（禅道 / Redmine），图文 HTML 邮件 | `scripts/bug_analysis.py` |
+| `email-handler` | SMTP 发信、IMAP 收信 / 搜索 / 下载附件 | `scripts/email_api.py` |
+| `email-wise-ai` | 近期邮件摘要分类、提取会议号建飞书日程、群通知 | 按 SKILL.md 编排 |
+| `gerrit-branch-different` | Main / Release 分支提交差异 → release note Excel | `scripts/gerrit_branch_different.py` |
+| `gerrit-restapi` | Gerrit REST API：变更查询、评审、项目管理 | `scripts/gerrit_api.py` |
+| `jenkins-analysis` | 近 24h Jenkins 失败构建分类（scm / qa / compile） | `scripts/run.py` |
+| `jenkins-restapi` | Jenkins REST API：查询 / 触发构建、管理 Job | `scripts/jenkins_api.py` |
+| `mysql-handler` | MySQL 直查与写入（仅 INSERT / UPDATE / SELECT） | `scripts/mysql_query.py` |
+| `new-api-ip-audit` | new-api key 的 IP 共用 / 泄露审查，出 HTML | `scripts/newapi_ip_audit.py` |
+| `new-api-report` | new-api 用量日 / 周 / 月 / 季 / 半年 / 年报，发邮件 | `scripts/newapi_report.py` |
+| `postgres-handler` | PostgreSQL 直查与写入（new-api 数据底座） | `scripts/postgres_query.py` |
+| `scm-advisor` | SCM 问题诊断与方案建议（只出方案，不执行变更） | 按 SKILL.md 编排 |
+| `sophia-xhs` | 小红书文案生成（文化访古 / 旅行风格） | 按 SKILL.md 编排 |
+| `ssh-handler` | SSH 只读远程命令（白名单 + 危险模式校验） | `scripts/ssh_client.py` |
+| `stock-analysis` | 同花顺个股 / ETF / 指数 / 伦敦金行情分析与报告，可推微信 | `scripts/stock_analysis.py` |
+| `wikipedia-restapi` | 维基百科 REST API：摘要、全文、修订、搜索 | `scripts/wikipedia_api.py` |
+| `zentao-restapi` | 禅道 REST API：Bug / 任务 / 需求 / 用例 | `scripts/zentao_api.py` |
+
+- `new-api-ip-audit` 复用 `postgres-handler` 的凭据；`sophia-xhs` 无需凭据。
+- 在该仓库内工作时，同时遵守仓库根的 `AGENTS.md`（如禁止自行 commit、临时产物写 `temp/`）。
