@@ -3,7 +3,7 @@
 个人 agent skill 仓库，通过 [`npx skills`](https://github.com/vercel-labs/skills) 安装到
 Claude Code / Codex。当前包含 `setup-philosophy-agents`（把全局 AGENTS.md 安装到各 agent 的配置目录）
 和 `writing-docs`（技术文档的写作流程与模板）、`editing-docs`（改写已有文档）、
-`audit-docs`（技术文档审计）、`log-audit`（代码日志审查）。
+`audit-docs`（技术文档审计）、`ppt-slides`（做和改本地 .pptx 幻灯片）、`log-audit`（代码日志审查）。
 
 ## 安装
 
@@ -76,16 +76,21 @@ Unix 软链模式下，`npx skills update` 后无需额外操作。
 
 ## writing-docs
 
-写给人读的技术文档：先大纲，问答填内容，再修剪成自足、大白话的一篇。自带一个技术文档模板。
+写给人读的技术文档：先拷问出问题清单，再定大纲，问答填内容，最后修剪成自足、大白话的一篇。自带一个技术文档模板。
 
 ## editing-docs
 
-改已有文档：先和用户确认文档要承担什么，再按读者的任务重排整体结构，最后才改语言、还引用债、删到更短。和 `writing-docs` 的分工：新写走那边，改旧稿走这边。
+改已有文档：先拷问出这篇该回答哪些问题，再和用户确认文档要承担什么，按读者的任务重排整体结构，最后才改语言、还引用债、删到更短。和 `writing-docs` 的分工：新写走那边，改旧稿走这边。
 
 ## audit-docs
 
 审计技术文档的三个维度：文档之间、文档与代码/配置之间是否冲突；目标读者能否读懂并做完他的事；
 技术要求是否可实现。非技术文档跳过。只出报告不改文档。
+
+## ppt-slides
+
+做和改本地 .pptx 幻灯片。做新的：拷问提纲出页面清单，挑风格小样，逐页写 HTML 草稿、渲染成图给用户点头，
+再转成原生可编辑的 pptx。改已有的：没有草稿就直接改 pptx 的文字、图片、页序，加页或改版式则重做那一页再插回去。
 
 ## log-audit
 
@@ -129,6 +134,12 @@ skills/
 │   ├── agents/openai.yaml
 │   └── references/
 │       └── audit-rules.md   # 冲突、可理解、可实现三维度审查规则
+├── ppt-slides/
+│   ├── SKILL.md             # 两条入口：做新的 / 改已有的
+│   ├── agents/openai.yaml
+│   ├── references/          # craft、draft-html、edit-pptx、design-seeds
+│   ├── scripts/             # HTML→pptx、渲染、pptx_edit.py
+│   └── tests/
 └── log-audit/
     ├── SKILL.md
     ├── agents/openai.yaml

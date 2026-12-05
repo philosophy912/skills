@@ -1,0 +1,5 @@
+interface:
+  display_name: "PPT Slides"
+  short_description: "做和改本地 .pptx 幻灯片：拷问提纲、逐页出图确认，再转成原生 pptx"
+policy:
+  allow_implicit_invocation: true
