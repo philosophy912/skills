@@ -1,6 +1,6 @@
 ---
 name: setup-philosophy-agents
-description: 安装并同步全局 AGENTS.md 到 Claude Code、Codex、DSH / DSH-TUI；支持状态检查与卸载恢复。
+description: 安装并同步全局 AGENTS.md 与跨 agent 记忆库到 Claude Code、Codex、DSH / DSH-TUI；支持状态检查与卸载恢复。
 disable-model-invocation: true
 ---
 
@@ -22,6 +22,7 @@ disable-model-invocation: true
 - 链接失效、文件被覆盖、需要检查安装状态
 - 需要卸载并恢复旧配置
 - 需要填写本机专属规则（`LOCAL.md`）
+- 首次安装或调整记忆库：位置、可见入口、分类词表、是否导入旧记忆
 
 ## 命令
 
@@ -67,6 +68,57 @@ python3 scripts/setup_agents.py uninstall
 只写本机环境信息，不写行为偏好（表达风格、提问方式这类留在全局规则里）。用户可以只写一行指针指向别处，不必把细则全搬进来。
 
 写入前把要写的内容给用户过目，征得同意后再落盘。
+
+## 记忆库
+
+`agent-memory` 技能用的全局记忆库由 `scripts/setup_memory.py` 初始化。这一步是可选的：只装全局规则、不初始化记忆库的旧流程照常可用。
+
+### 引导安装
+
+1. **探查**，先看清现状：
+   - `python3 scripts/setup_agents.py status --json`
+   - `python3 scripts/setup_memory.py status --json`
+   - 读 `~/.agents/LOCAL.md`，看是否已登记记忆库路径。
+2. **问四个决定**，每个都带推荐项：
+   - 记忆库位置：默认 `~/.philosophy/agent-memory/`
+   - 可见入口：默认建 `~/agent-memory`（软链；Windows 上失败改用目录联结）
+   - 分类词表：默认六类——用户画像 / 协作方式 / 工具与环境 / 领域知识 / 决策记录 / 其他
+   - 是否导入 Claude Code 现有记忆：是 / 否 / 先 dry-run 看清单
+3. **展示草稿**：将要创建的文件、路径、分类词表、可见入口，等用户确认后再写盘。
+4. **执行**：
+
+   ```bash
+   python3 scripts/setup_agents.py install
+   python3 scripts/setup_memory.py install [--path DIR] [--no-link] [--categories ...]
+   ```
+
+   选了导入旧记忆时，先 `python3 scripts/setup_memory.py import-claude --dry-run` 出清单，确认后再跑一次去掉 `--dry-run`；导入完成后到 `agent-memory` 技能目录跑 `python3 scripts/mem.py reindex`，让分类目录与分类索引跟上。
+5. **收尾**：报告记忆库位置、可见入口状态、导入条数；导入过的话给出 `REVIEW.md` 的路径，提醒用户按编号审核（按编号查出条目名后，用 `agent-memory` 技能的 `mem.py remove <name>` 删除）。
+
+### 命令
+
+```bash
+python3 scripts/setup_memory.py status
+python3 scripts/setup_memory.py install --dry-run
+python3 scripts/setup_memory.py install
+python3 scripts/setup_memory.py sync
+python3 scripts/setup_memory.py import-claude --dry-run
+python3 scripts/setup_memory.py uninstall
+```
+
+- `install`：建骨架、把路径登记进 `LOCAL.md` 的标记段、建可见入口。已存在的文件一律不覆盖；`--force` 先备份再重写。显式传 `--categories` 时会更新已有 `config.json`（先备份），随后需在 `agent-memory` 技能目录跑一次 `mem.py reindex`。
+- `sync`：只补齐缺失的骨架文件、刷新路径登记，不重写已有内容；自定义的分类词表会被保留。
+- `status`：只读检查，`ok: true` 表示骨架、路径登记、可见入口三项都就绪。
+- `import-claude`：迁移旧记忆，`project` 类条目不迁；命中凭据关键词的条目跳过并单独列出；落盘后生成编号审核清单。
+- `uninstall`：移除可见入口与路径登记，默认保留数据；`--purge --yes` 才删库。
+
+### 冲突
+
+`install` 返回退出码 2 时，可见入口的位置上已经有别的文件。把 `--json` 输出里的 `link` 给用户看，说明 `--force` 会先备份再接管，得到明确同意后才重跑。
+
+### 软链
+
+可见入口优先建软链；Windows 上软链失败改用目录联结（`mklink /J`，不需要管理员权限）；两者都不成才跳过并报告。**不复制**——复制的是活数据，会与真实记忆库分叉。
 
 ## 平台
 
