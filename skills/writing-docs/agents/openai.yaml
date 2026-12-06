@@ -1,5 +1,5 @@
 interface:
   display_name: "Writing Docs"
-  short_description: "写技术文档；PPT 写作帮手互动式把你的提纲做成可编辑的幻灯片"
+  short_description: "写技术文档：拷问出问题清单，定大纲，问答填内容，再写成自足、大白话的一篇"
 policy:
   allow_implicit_invocation: true

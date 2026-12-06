@@ -1,0 +1,5 @@
+interface:
+  display_name: "Agent Memory"
+  short_description: "记录、整理、查询跨 agent 的全局记忆库"
+policy:
+  allow_implicit_invocation: true
