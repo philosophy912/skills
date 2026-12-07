@@ -2,7 +2,7 @@
 
 做 PPT 时的配色、字体和版式参考。每场按主题换一套，不要模板脸。
 
-这些是**设计要点，不是可编辑的模板文件**——渐变、装饰形状那类效果没法用受限的草稿语法复现，
+这些是**设计要点，不是可编辑的模板文件**——渐变、装饰形状那类效果不值得追，
 只取它的配色和排版气质，页面自己画。
 
 ## 配色与字体
@@ -16,9 +16,65 @@
 | product-data-visualization | 奶油底 / 高饱和点缀 / 数据故事 | 奶油 #FFF8F4、炭黑 #1A1A1A、紫 #7902FE、橙 #FEA73A | 标题 Noto Sans Bold；正文 Noto Sans Regular | 16 | 产品数据复盘、增长汇报等指标叙事场合 | [详情页](https://www.slidescarnival.com/template/product-data-visualization/343536) |
 | sprint-planning | 大地色复古 / 温和 / 手作感 | 米白 #FFF9E5、橄榄 #8C8662、深棕 #683226、深青 #213737 | 标题 Marcellus；正文 Assistant | 12 | Sprint 计划、复盘等团队内部工作坊 | [详情页](https://www.slidescarnival.com/template/sprint-planning/343541) |
 
-字体名是原模板用的那套，**本机多半没装**。都是 Google Fonts 上的开源字体，想用先装到系统；
-不装就换成 macOS 自带的（黑体系 Noto Sans CJK SC，衬线 Songti SC）。不管用哪套，
-浏览器和 pptx 必须写同一个字体名，否则两边字宽对不上。
+字体名是原模板用的那套，**本机多半没装**。都是 Google Fonts 上的开源字体，想用先装到系统。
+但装了就只有你自己看得见——pptx 发出去，对端没这个字体就会替换，换行位置跟着漂。
+要跨机器看的东西，用下面「字体候选」里的，别用原模板的字体。
+
+## 字体候选
+
+pptx 里写一个对端没有的字体名，换行就会漂。所以字体只有两个来源：
+本机装了的（自己看没问题，发出去要小心），和双端都自带的（稳）。
+
+跑一次拿到本机实测的清单：
+
+```bash
+node <skill目录>/scripts/font_candidates.mjs --list --out temp/<ts>/fonts.md
+```
+
+**A 档｜双端同名西文**——macOS 和 Windows 都自带，家族名和字宽度量基本一致：
+
+> Arial、Arial Black、Arial Narrow、Georgia、Tahoma、Times New Roman、
+> Trebuchet MS、Verdana、Courier New
+
+**B 档｜中文，写 Windows 家族名**——Windows 原生命中，macOS 端由系统替换：
+
+| pptx 里写 | Windows | macOS 替换成 | 气质 |
+|---|---|---|---|
+| `SimHei` | 黑体 | Heiti SC | 硬朗，正文首选 |
+| `SimSun` | 宋体 | Songti SC | 传统，标题和引用 |
+| `KaiTi` | 楷体 | Kaiti SC | 手写感，少量用 |
+
+macOS 和 Windows **没有一个同名的中文字体家族**，这是硬约束。B 档的代价就是替换字体
+字宽不完全一致，换行位置可能漂——所以正文尽量短句，标题别指望在 Windows 上正好断在你要的地方。
+
+A 档那 9 个西文字体**本身都没有中文字形**。所以「Georgia 标题 + 中文」不能只写一个字体名：
+`build_deck.mjs` 生成完会把每个 run 的东亚字体（`<a:ea>`）换成 `theme.font.cjk`，
+`<a:latin>` 保持 Georgia——中文走黑体，西文走 Georgia，两端一致。写法见
+[build-slides](build-slides.md)「字体」。
+
+主题里这样配：
+
+```js
+font: {
+  title: 'Georgia',   // 西文标题
+  body: 'SimHei',     // 正文
+  latin: 'Georgia',   // 纯西文页
+  cjk: 'SimHei',      // 中文部分实际用的字体
+},
+```
+
+字体也是要用户挑的：在风格小样那一步出样张（`font_candidates.mjs --demo`），给用户看图选。
+
+### 预览能看出什么，不能看出什么
+
+预览图是 LibreOffice 渲的，字体替换跟 PowerPoint 不完全一样。看样张时记住两点：
+
+- **宋体和黑体在 macOS 预览里长得一样**。`SimSun` 和 `SimHei` 在 LibreOffice 里都被替换成同一张黑体系的脸，
+  在 PowerPoint 里 `SimSun` 是宋体（衬线）、`SimHei` 是黑体。楷体（`KaiTi`）差别明显，预览能看出来。
+- **版式问题预览是准的，字体长相预览只是参考**。文字溢出、遮挡、换行位置这些，预览图和 PowerPoint 一致；
+  中文字体的具体长相，以 PowerPoint 里的为准。
+
+要确切比较宋体和黑体，用一页纯中文样张在 PowerPoint 里打开对比。
 
 ## 版式要点
 

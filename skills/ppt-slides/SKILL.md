@@ -1,6 +1,6 @@
 ---
 name: ppt-slides
-description: 做和改本地 .pptx 幻灯片：拷问提纲、逐页出图确认，再转成原生可编辑的 pptx；也能直接改已经做好的 pptx。用户要做 PPT、改 PPT、调整某页时使用。
+description: 做和改本地 .pptx 幻灯片：拷问提纲、逐页出图确认，交付原生可编辑的 pptx；也能直接改已经做好的 pptx。用户要做 PPT、改 PPT、调整某页时使用。
 ---
 
 # ppt-slides
@@ -10,6 +10,12 @@ description: 做和改本地 .pptx 幻灯片：拷问提纲、逐页出图确认
 全程只有一条规矩：**一页一稿一图**。每页先渲染成图给用户看，用户点头才做下一页；
 改一页只重写那一页。中间用户随时插话，不用等一整叠做完。
 这条规矩的来历见 [ADR-0002](../../docs/adr/0002-先出图逐页确认再转原生.md)。
+流程本身后来由 [ADR-0006](../../docs/adr/0006-PPT页面直接用PptxGenJS写.md) 改过——
+渲染器从浏览器换成了 LibreOffice，「先出图逐页确认」这条没变。
+
+页面用 JS 写，产物直接就是 pptx。渲染出来的 PNG 就是交付物本身——
+没有「草稿 → 翻译成 pptx」这一层，也就没有翻译不出来的部分。
+写法见 [build-slides](references/build-slides.md)。
 
 用户只有想法、没有提纲也一样走：从拷问开始。
 
@@ -28,20 +34,34 @@ description: 做和改本地 .pptx 幻灯片：拷问提纲、逐页出图确认
 - 找不到：走「二、改已有的」。
 - 两种情况都不反问用户要草稿。
 
+## 依赖
+
+开工前跑一次，缺什么装什么：
+
+```bash
+node <skill目录>/scripts/ensure_deps.mjs
+```
+
+它把 `pptxgenjs` 装到 skill 目录的 `node_modules`，不碰全局环境。
+渲染要 LibreOffice（soffice）和 poppler（pdftoppm），缺了 `render_slides.py` 会自己报错说明。
+
 ## 工作目录
 
 开工先建 `temp/<时间戳>_<slug>/`：
 
 ```
 outline.md      页面清单
-deck.css        共享样式，定稿后各页都基于它
-drafts/         每页一个 HTML 草稿
-preview/        草稿渲染出来的图，给用户看
+theme.mjs       字体、配色、字号、间距
+layouts.mjs     常用版式
+slides/         每页一个 .mjs
+preview/        渲染出来的图，给用户看
 figures/        图片素材
-final/          交付的 pptx 和核对用的图
+final/          交付的 pptx
 ```
 
-草稿文件名用两位数字：`slide-01.html`、`slide-02.html`。转 pptx 时按文件名顺序拼页，
+`theme.mjs` 和 `layouts.mjs` 从 `<skill目录>/templates/` 拷过来再改，改坏了重新拷。
+
+页面文件名用两位数字：`01-cover.mjs`、`02-flow.mjs`。生成时按文件名顺序拼页，
 数字不补零，排序会乱。
 
 中断后从这里捡起继续。
@@ -68,14 +88,31 @@ final/          交付的 pptx 和核对用的图
 ### 2. 风格小样
 
 默认先出 2–3 个**风格小样**：拿一页典型内容，按不同风格各排一版给用户挑。
-小样就是草稿 HTML，渲染成图发过去（渲染命令见 [draft-html](references/draft-html.md)「渲染草稿」）。
+小样就是真实页面，出图方式跟后面每一页一样（见 [build-slides](references/build-slides.md)「生成和看图」）。
+
+**字体也是要挑的**，不是 agent 替他定。先看候选：
+
+```bash
+node <skill目录>/scripts/font_candidates.mjs --list --out temp/<ts>/fonts.md
+```
+
+里面分两档：A 档是 macOS 和 Windows 都自带的同名西文字体；B 档是中文，写 Windows 家族名，
+macOS 端靠系统替换成 Songti SC / Heiti SC / Kaiti SC。
+
+再出样张，让用户看图挑：
+
+```bash
+node <skill目录>/scripts/font_candidates.mjs --demo temp/<ts>/font-demo
+python3 <skill目录>/scripts/render_slides.py temp/<ts>/font-demo/font-demo.pptx \
+     --outdir temp/<ts>/font-demo/preview
+```
 
 技术类底子，但每场要随主题变——配色、字体气质、版式母题换着来。
 不要模板脸，也不要 AI 味：哪些元素该删、版式怎么排，见 [craft](references/craft.md)。
 
-用户挑定后，把那个风格写成 `deck.css`，后面每页只改文字和位置。
+用户挑定后，把字体写进 `theme.mjs`，把定下的版式写进 `layouts.mjs`。后面每页只改文字和位置。
 
-完成标准：用户挑定一个风格，`deck.css` 已写好。
+完成标准：用户挑定一个风格和一套字体，`theme.mjs` 已写好。
 
 ### 3. 问答补内容
 
@@ -92,66 +129,44 @@ final/          交付的 pptx 和核对用的图
 
 这是主回路。一次一页，顺序固定：
 
-1. 写 `drafts/slide-03.html`。新页照页面清单写；改页只改这一页，不碰别的文件。
-2. 渲染成图（命令见 [draft-html](references/draft-html.md)「渲染草稿」）。
-3. 读这张 PNG，顺带自查：文字有没有溢出、对齐歪没歪、有没有互相遮挡、中文有没有断在奇怪的地方，
+1. 写 `slides/03-flow.mjs`（文件名带页码）。新页照页面清单写；改页只改这一页，不碰别的文件。
+2. 生成这一页：
+   ```bash
+   node <skill目录>/scripts/build_deck.mjs --workdir temp/<ts> --only 03 \
+        --out temp/<ts>/final/slide-03.pptx
+   ```
+3. 渲染成图：
+   ```bash
+   python3 <skill目录>/scripts/render_slides.py temp/<ts>/final/slide-03.pptx \
+        --outdir temp/<ts>/preview
+   ```
+4. 读这张 PNG，顺带自查：文字有没有溢出、对齐歪没歪、有没有互相遮挡、中文有没有断在奇怪的地方，
    以及有没有 AI 味（见 [craft](references/craft.md)）。
-4. 图已经在对话里了，补一句话说清这页要讲什么。
-5. **停下等回复**。用户点头 → 做下一页；用户说哪里不对 → 只改这一页，回到第 2 步。
+5. 图已经在对话里了，补一句话说清这页要讲什么。
+6. **停下等回复**。用户点头 → 做下一页；用户说哪里不对 → 只改这一页，回到第 2 步。
 
 用户没说好之前不做下一页。宁可慢，也不要做完一叠再让人返工。
 
 完成标准：每一页都有用户点头的渲染图；「待定」项都记在页面清单里。
 
-### 5. 定稿转原生
+### 5. 整份过目
 
-#### 先问，再转
-
-草稿页都过完一遍之后，**别自己往下转**。把页面清单（每页标题一行）和这批草稿图交给用户，
-问一句「就这版转 pptx 吗」，等用户明确说转再动手。
-
-这个闸门拦的是最后一轮改动：改文字、加页、换顺序、调密度，到这一步都还只是重写一页、
-重渲染一页的事；转完再改，就得重转整份、重新逐页核对。
-
-用户这时提改动，就回「4. 逐页生产」改那一页，改完重新确认，别一边转一边改。
-
-#### 转与核对
-
-用户点头后，转成原生可编辑的 pptx：
+全部页面点头之后，把整份生成出来再过一遍眼：
 
 ```bash
-python3 <skill目录>/scripts/html_slides_to_pptx.py drafts/slide-*.html --out final/deck.pptx
+node <skill目录>/scripts/build_deck.mjs --workdir temp/<ts> --out temp/<ts>/final/deck.pptx
+python3 <skill目录>/scripts/render_slides.py temp/<ts>/final/deck.pptx --outdir temp/<ts>/preview
 ```
 
-再把原生版渲染出来，逐页和草稿图比：
+给用户看整份的图，问一句「就这版交付吗」，等用户明确说可以再收尾。
+用户这时提改动，就回「4. 逐页生产」改那一页，改完重新确认。
 
-```bash
-python3 <skill目录>/scripts/render_slides.py final/deck.pptx --outdir final/check
-```
-
-两种结果：
-
-- **对得上**：这页就是原生可编辑的。
-- **对不上**：先看是不是草稿写歪了（改草稿重转）；确实还原不了的（渐变、装饰形状这类），
-  这页降级成整页图：
-
-```bash
-python3 <skill目录>/scripts/html_slides_to_pptx.py drafts/slide-*.html --out final/deck.pptx \
-  --fallback 03=preview/slide-03.png
-```
-
-降级的页在 pptx 里是整页图，不能编辑，但和你点头的图一模一样。
-交付说明里写清哪几页是这么处理的。
-
-原生版和草稿图有出入时，**先给用户看差异再改**：把对不上的那页的草稿图和原生图一起给用户，
-说清差在哪（换行位置、字重、颜色），让他定是改草稿重转，还是这页直接铺图降级。
-
-完成标准：用户明确说转；原生版逐页核对过，对不上的页要么改草稿重转，要么铺图降级并记入交付说明。
+完成标准：用户看过整份渲染图并明确说可以。
 
 ### 6. 交付
 
-交 `final/deck.pptx`。交付说明写三件事：哪些页是铺图降级的、哪些图还等着用户给、
-哪些内容标着「待定」。
+交 `final/deck.pptx`。交付说明写三件事：哪些图还等着用户给、
+哪些内容标着「待定」、字体有没有跨端替换的风险。
 
 完成标准：三件事都写进了交付说明。
 
@@ -171,7 +186,7 @@ python3 <skill目录>/scripts/html_slides_to_pptx.py drafts/slide-*.html --out f
 | 改文字 | `replace-text`；跨 run 的匹配脚本只报告，现场写 python-pptx 改那个 run |
 | 换图 | `replace-image` |
 | 删页、换序 | `delete`、`reorder` |
-| 加页、改版式 | 照该 deck 现有风格写草稿页（写法见 [draft-html](references/draft-html.md)），渲染成图给用户点头，转成一页 pptx，再 `insert` 插到指定位置 |
+| 加页、改版式 | 照该 deck 现有风格写一页 `slides/NN-xxx.mjs`，用 `build_deck.mjs --only` 生成一页 pptx，再 `insert` 插到指定位置 |
 | 改配色、字体 | 现场写 python-pptx 代码 |
 
 所有改动都写到工作目录里的新文件，不改用户的原文件。

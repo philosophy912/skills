@@ -89,8 +89,9 @@ Unix 软链模式下，`npx skills update` 后无需额外操作。
 
 ## ppt-slides
 
-做和改本地 .pptx 幻灯片。做新的：拷问提纲出页面清单，挑风格小样，逐页写 HTML 草稿、渲染成图给用户点头，
-再转成原生可编辑的 pptx。改已有的：没有草稿就直接改 pptx 的文字、图片、页序，加页或改版式则重做那一页再插回去。
+做和改本地 .pptx 幻灯片。做新的：拷问提纲出页面清单，挑风格和字体小样，逐页写页面代码、
+渲染成图给用户点头，交付的就是原生可编辑的 pptx。改已有的：没有草稿就直接改 pptx 的文字、图片、页序，
+加页或改版式则重做那一页再插回去。
 
 ## log-audit
 
@@ -137,8 +138,10 @@ skills/
 ├── ppt-slides/
 │   ├── SKILL.md             # 两条入口：做新的 / 改已有的
 │   ├── agents/openai.yaml
-│   ├── references/          # craft、draft-html、edit-pptx、design-seeds
-│   ├── scripts/             # HTML→pptx、渲染、pptx_edit.py
+│   ├── package.json         # pptxgenjs
+│   ├── references/          # craft、build-slides、edit-pptx、design-seeds
+│   ├── scripts/             # build_deck、字体候选、渲染、pptx_edit.py
+│   ├── templates/           # theme.mjs、layouts.mjs 的起始版本
 │   └── tests/
 └── log-audit/
     ├── SKILL.md
