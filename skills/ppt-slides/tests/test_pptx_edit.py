@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import zipfile
 from pathlib import Path
 
@@ -67,6 +68,11 @@ def titles(path: Path) -> list[str]:
     return [slide.shapes[0].text_frame.text for slide in presentation.slides]
 
 
+def without_ids(text: str) -> str:
+    """去掉 dump 里的 (id=…)，只留位置下标那一套断言。"""
+    return re.sub(r"\(id=[^)]*\) ", "", text)
+
+
 # --------------------------------------------------------------------------
 # dump
 # --------------------------------------------------------------------------
@@ -90,6 +96,8 @@ def test_dump_lists_pages_shapes_text_and_notes(tmp_path, capsys):
     assert "2 页" in out
     assert "画布 1280×720" in out
     assert "## 第 1 页" in out
+    assert "- [0] (id=2) 文本框" in out  # 每行同时给位置下标和 shape_id
+    out = without_ids(out)
     assert "- [0] 文本框 @88,104 1104×62  52px/700 #12372A  「网关是流量的唯一入口」" in out
     assert "- [1] 图片 @88,300 336×260  4×2px" in out
     assert "- [2] 图片 @500,300 336×260  2×4px" in out
@@ -129,6 +137,8 @@ def test_dump_shows_group_children_and_table_cells(tmp_path, capsys):
     assert pe.main(["dump", str(deck)]) == pe.EXIT_OK
 
     out = capsys.readouterr().out
+    assert "- [0] (id=2) 组合 @" in out
+    out = without_ids(out)
     assert "- [0] 组合 @" in out
     assert "  - [0.0] 文本框 @120,140 1104×62" in out
     assert "「组里的标题」" in out
@@ -151,7 +161,7 @@ def test_dump_maps_group_children_through_the_group_transform(tmp_path, capsys):
 
     assert pe.main(["dump", str(deck)]) == pe.EXIT_OK
 
-    out = capsys.readouterr().out
+    out = without_ids(capsys.readouterr().out)
     assert "  - [0.0] 文本框 @223.5,152.1 952.2×5.3" in out
 
 
@@ -794,7 +804,7 @@ def test_dump_maps_nested_group_children_through_both_transforms(tmp_path, capsy
 
     assert pe.main(["dump", str(deck)]) == pe.EXIT_OK
 
-    out = capsys.readouterr().out
+    out = without_ids(capsys.readouterr().out)
     assert "- [0] 组合 @100,100 640×360" in out
     assert "  - [0.0] 组合 @200,200 200×100" in out
     assert "    - [0.0.0] 文本框 @225,210 50×25" in out
