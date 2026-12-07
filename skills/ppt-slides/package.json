@@ -1,0 +1,10 @@
+{
+  "name": "ppt-slides",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "把提纲做成原生可编辑的 pptx",
+  "dependencies": {
+    "pptxgenjs": "^4.0.1"
+  }
+}

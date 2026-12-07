@@ -34,7 +34,7 @@ deck.pptx  3 页  画布 1280×720
   - [2.0] 文本框 @120,440 300×40  28px/700 #12372A  「组里的标题」
 ```
 
-- 坐标是 1280×720 画布上的 px，照着它写草稿页。
+- 坐标是 1280×720 画布上的 px，照着它写新页。
 - 字号写 px（39pt 就是 52px），后面是字重（700 / 400）和颜色。
 - 图片后面的 8 位十六进制是内容哈希，两张图靠它区分。
 - 方括号里的编号就是 `--shape` 要填的；`2.0` 是组合里的子形状。
@@ -66,12 +66,27 @@ python3 <skill目录>/scripts/pptx_edit.py reorder <deck.pptx> --order 3,1,2 --o
 python3 <skill目录>/scripts/pptx_edit.py insert <deck.pptx> --source <一页.pptx> --at 4 --out <新文件>
 ```
 
+新页不是从目标 deck 里复制，是单独写一页生成出来的：
+
+```bash
+node <skill目录>/scripts/build_deck.mjs --workdir temp/<ts> --only 08 \
+     --out temp/<ts>/final/slide-08.pptx
+python3 <skill目录>/scripts/render_slides.py temp/<ts>/final/slide-08.pptx \
+     --outdir temp/<ts>/preview
+```
+
+页面代码怎么写见 [build-slides](build-slides.md)。照目标 deck 现有风格写，
+配色和字体从 `pptx_edit.py dump` 的输出里抄。
+
 几条限制：
 
 - `--out` 指向输入文件会被拒绝。
 - `replace-text` 遇到跨 run 的匹配（同一个词被拆在几个 run 里）只报告不改，stdout 里有一行「警告」。
-- `insert` 只带形状、图片、超链接和「讲」；源页有图表、SmartArt、音视频、嵌入对象时直接报错。
-  带不走的页让用户在 PowerPoint 里改，或整页重做。
+- `insert` 只带形状、图片、超链接和「讲」；**源页有图表、SmartArt、音视频、嵌入对象时直接报错**。
+  新页要用原生图表，就插不进去——这种页让用户在 PowerPoint 里补，或者整页重做。
+- **底色带不过去**：`slide.background` 是幻灯片级属性，插入时不会跟着走。
+  目标 deck 底色不是白的，新页第一件事是画一整页的色块
+  （`ctx.layouts.background(slide, t, { fill: 'XXXXXX' })`），否则新页会跟周围对不上。
 - 一处都没匹配到时脚本报错、不写文件。
 
 ## 现场写 python-pptx
