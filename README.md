@@ -4,14 +4,21 @@
 Claude Code / Codex。当前包含 `setup-philosophy-agents`（把全局 AGENTS.md 安装到各 agent 的配置目录）
 和 `writing-docs`（技术文档的写作流程与模板）、`editing-docs`（改写已有文档）、
 `audit-docs`（技术文档审计）、`ppt-slides`（做和改本地 .pptx 幻灯片）、`log-audit`（代码日志审查）。
+`agent-memory` 尚未成熟，暂不随安装分发。
 
 ## 安装
 
 ```bash
-npx skills add philosophy912/skills -g -s '*' -a claude-code codex -y
+# 先卸载历史版本可能装过的 agent-memory（未装过时也无副作用）
+npx skills remove -g -s agent-memory -y
+
+npx skills add philosophy912/skills -g \
+  -s 'audit-docs' -s 'comment-audit' -s 'editing-docs' -s 'log-audit' \
+  -s 'ppt-slides' -s 'setup-philosophy-agents' -s 'writing-docs' \
+  -a claude-code codex -y
 ```
 
-`-g` 全局安装，`-s '*'` 安装全部 skill，`-a` 指定 agent，`-y` 免确认。
+`-g` 全局安装，`-s` 逐个列出要装的 skill（刻意不含 `agent-memory`），`-a` 指定 agent，`-y` 免确认。
 
 装完后在 agent 里运行：
 
@@ -60,10 +67,15 @@ DSH / DSH-TUI 原生读取 `~/.agents/AGENTS.md`，不需要额外链接。
 
 ### 升级
 
-重新执行安装命令，拉取本仓库全部 skill 的最新版本：
+重新执行安装命令，拉取本仓库 skill 的最新版本：
 
 ```bash
-npx skills add philosophy912/skills -g -s '*' -a claude-code codex -y
+npx skills remove -g -s agent-memory -y
+
+npx skills add philosophy912/skills -g \
+  -s 'audit-docs' -s 'comment-audit' -s 'editing-docs' -s 'log-audit' \
+  -s 'ppt-slides' -s 'setup-philosophy-agents' -s 'writing-docs' \
+  -a claude-code codex -y
 ```
 
 复制模式（Windows）需要再同步一次：
