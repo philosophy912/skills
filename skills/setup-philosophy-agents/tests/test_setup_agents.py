@@ -172,7 +172,7 @@ def test_sync_conflict_requires_force(tmp_path, capsys):
     assert code == sa.EXIT_CONFLICT
     assert claude.read_text(encoding="utf-8") == "用户改过"
 
-    code, report = run_json(capsys, ["sync", "--force", "--json"], home, source)
+    code, _report = run_json(capsys, ["sync", "--force", "--json"], home, source)
     assert code == sa.EXIT_OK
     assert "测试全局规则" in claude.read_text(encoding="utf-8")
     assert list(claude.parent.glob("CLAUDE.md.bak.*"))

@@ -314,7 +314,7 @@ def test_import_avoids_name_collision(tmp_path, capsys, monkeypatch):
         home, project, "-tmp-work-demo", [legacy_entry("a", "另一个描述", "feedback")]
     )
 
-    code, report = run(
+    code, _report = run(
         capsys,
         ["import-claude", "--path", str(store), "--claude-home", str(claude_home), "--json"],
     )
