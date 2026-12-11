@@ -159,11 +159,12 @@ skill 里**没有合并命令**，也不做：`merge` 要搬 `slideN.xml` 连同
 
 ```python
 import sys
+
 sys.path.insert(0, "<skill目录>/scripts")
 from pptx_edit import Deck, set_geom, set_style, split_run
 
 deck = Deck.open_for_edit("in.pptx", "out.pptx")
-ref = deck.shape(31, label="8")           # 或 deck.shape(31, shape_id=30)
+ref = deck.shape(31, label="8")  # 或 deck.shape(31, shape_id=30)
 set_geom(ref, top=442, height=30)
 set_style(ref.shape, color="12372A", size=40)
 split_run(deck.shape(31, label="4").shape, run=0, at=7, color="C8442C")
