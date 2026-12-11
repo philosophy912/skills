@@ -168,7 +168,7 @@ def test_sync_conflict_requires_force(tmp_path, capsys):
     claude.write_text("用户改过", encoding="utf-8")
     capsys.readouterr()
 
-    code, report = run_json(capsys, ["sync", "--json"], home, source)
+    code, _report = run_json(capsys, ["sync", "--json"], home, source)
     assert code == sa.EXIT_CONFLICT
     assert claude.read_text(encoding="utf-8") == "用户改过"
 
