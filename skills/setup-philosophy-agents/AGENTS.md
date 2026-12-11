@@ -66,7 +66,7 @@
 
 ## 技能路由
 
-本仓库分发的 skill 分两类：`audit-flow` 为流程技能，模型可按 description 自动触发；其余均带 `disable-model-invocation: true`，仅由用户显式调用。`agent-memory` 暂不分发，不列。
+本仓库分发的 skill 分两类：`audit-flow` 为流程技能，模型可按 description 自动触发；其余均带 `disable-model-invocation: true`，仅由用户显式调用。
 
 | skill | 调用 | 何时用 |
 |---|---|---|

@@ -1,21 +1,18 @@
 # philosophy-skills
 
 个人 agent skill 仓库，通过 [`npx skills`](https://github.com/vercel-labs/skills) 安装到
-Claude Code / Codex。当前包含 `setup-philosophy-agents`（把全局 AGENTS.md 安装到各 agent 的配置目录）
-和 `writing-docs`（技术文档的写作流程与模板）、`editing-docs`（改写已有文档）、
-`audit-docs`（技术文档审计）、`ppt-slides`（做和改本地 .pptx 幻灯片）、`log-audit`（代码日志审查）。
-`agent-memory` 尚未成熟，暂不随安装分发。
+Claude Code / Codex。当前包含 `setup-philosophy-agents`（把全局 AGENTS.md 安装到各 agent 的配置目录）、
+`writing-docs`（技术文档的写作流程与模板）、`editing-docs`（改写已有文档）、`audit-flow`（审计流水线与报告规范）、
+`audit-docs`（技术文档审计）、`comment-audit`（代码注释审计）、`ppt-slides`（做和改本地 .pptx 幻灯片）、
+`log-audit`（代码日志审查）。
 
 ## 安装
 
 ```bash
-npx skills add philosophy912/skills -g \
-  -s 'audit-docs' -s 'audit-flow' -s 'comment-audit' -s 'editing-docs' -s 'log-audit' \
-  -s 'ppt-slides' -s 'setup-philosophy-agents' -s 'writing-docs' \
-  -a claude-code codex -y
+npx skills add philosophy912/skills -g -a claude-code codex -y
 ```
 
-`-g` 全局安装，`-s` 逐个列出要装的 skill（刻意不含 `agent-memory`），`-a` 指定 agent，`-y` 免确认。
+`-g` 全局安装（装上仓库全部 skill），`-a` 指定 agent，`-y` 免确认。
 
 装完后在 agent 里运行：
 
@@ -27,6 +24,8 @@ npx skills add philosophy912/skills -g \
 DSH / DSH-TUI 原生读取 `~/.agents/AGENTS.md`，不需要额外链接。
 
 ## setup-philosophy-agents
+
+这个技能的唯一作用是把仓库作者（philosophy）个人的全局工作规则装到各 agent 的配置目录——规则内容是作者自己的使用习惯，不装不影响本仓库其他任何技能的功能。如果这套习惯不合你的用，从安装命令里去掉 `-s 'setup-philosophy-agents'` 即可，其余 skill 照常安装使用。
 
 | 命令 | 作用 |
 |------|------|
@@ -67,10 +66,7 @@ DSH / DSH-TUI 原生读取 `~/.agents/AGENTS.md`，不需要额外链接。
 重新执行安装命令，拉取本仓库 skill 的最新版本：
 
 ```bash
-npx skills add philosophy912/skills -g \
-  -s 'audit-docs' -s 'audit-flow' -s 'comment-audit' -s 'editing-docs' -s 'log-audit' \
-  -s 'ppt-slides' -s 'setup-philosophy-agents' -s 'writing-docs' \
-  -a claude-code codex -y
+npx skills add philosophy912/skills -g -a claude-code codex -y
 ```
 
 复制模式（Windows）需要再同步一次：
