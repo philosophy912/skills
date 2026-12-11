@@ -2,4 +2,4 @@ interface:
   display_name: "Comment Audit"
   short_description: "审计代码注释：是否准确、是否必要、是否可读"
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

@@ -2,4 +2,4 @@ interface:
   display_name: "Editing Docs"
   short_description: "改写已有文档：拷问出该回答的问题，重排整体结构，再改语言"
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

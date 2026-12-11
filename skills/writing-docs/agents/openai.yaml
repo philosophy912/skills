@@ -2,4 +2,4 @@ interface:
   display_name: "Writing Docs"
   short_description: "写技术文档：拷问出问题清单，定大纲，问答填内容，再写成自足、大白话的一篇"
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false
