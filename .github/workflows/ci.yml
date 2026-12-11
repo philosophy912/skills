@@ -13,7 +13,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install test deps
-        run: pip install pytest pytest-cov pytest-timeout ruff python-pptx
+        run: pip install pytest pytest-cov pytest-timeout ruff==0.15.12 python-pptx
       - name: Ruff lint
         run: ruff check skills/
       - name: Ruff format
