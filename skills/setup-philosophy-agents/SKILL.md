@@ -38,7 +38,6 @@ python3 scripts/setup_agents.py uninstall
 - `status`：只读检查，退出码 0 表示全部就绪。
 - `sync`：修复失效链接、刷新复制模式内容；冲突处理同上。
 - `uninstall`：移除本工具创建的文件，恢复最近一次备份。
-- 通用参数：`--dry-run`、`--json`、`--copy`。
 
 ## 冲突处理
 
@@ -70,11 +69,7 @@ python3 scripts/setup_agents.py uninstall
 
 ## 记忆库（暂不启用）
 
-`agent-memory` 技能尚未成熟，本 skill 暂不安装记忆库：
-
-- `install` / `sync` / `uninstall` 只处理全局规则文件与 `LOCAL.md`，不初始化、不导入、不卸载记忆库。
-- 不要运行 `scripts/setup_memory.py`，也不要向用户询问记忆库的位置、入口、分类词表或旧记忆导入。
-- `scripts/setup_memory.py` 及其测试保留在仓库里但处于停用状态；`AGENTS.md` 的「记忆」一节也已整节移除。等 `agent-memory` 成熟后，再从 git 历史一并恢复。
+记忆库暂不可用：`install` / `sync` / `uninstall` 只处理全局规则文件与 `LOCAL.md`。用户问起时告知暂不可用即可；`scripts/setup_memory.py` 保留在仓库里备用，等 `agent-memory` 成熟后再启用。
 
 ## 平台
 
