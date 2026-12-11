@@ -1,6 +1,7 @@
 ---
 name: ppt-slides
 description: 做和改本地 .pptx 幻灯片：拷问提纲、逐页出图确认，交付原生可编辑的 pptx；也能直接改已经做好的 pptx。用户要做 PPT、改 PPT、调整某页时使用。
+disable-model-invocation: true
 ---
 
 # ppt-slides

@@ -1,6 +1,7 @@
 ---
 name: editing-docs
 description: 改写已有文档，让读者更快做完他的事。用户要改旧文档时使用。
+disable-model-invocation: true
 ---
 
 # editing-docs

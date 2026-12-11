@@ -9,11 +9,8 @@ Claude Code / Codex。当前包含 `setup-philosophy-agents`（把全局 AGENTS.
 ## 安装
 
 ```bash
-# 先卸载历史版本可能装过的 agent-memory（未装过时也无副作用）
-npx skills remove -g -s agent-memory -y
-
 npx skills add philosophy912/skills -g \
-  -s 'audit-docs' -s 'comment-audit' -s 'editing-docs' -s 'log-audit' \
+  -s 'audit-docs' -s 'audit-flow' -s 'comment-audit' -s 'editing-docs' -s 'log-audit' \
   -s 'ppt-slides' -s 'setup-philosophy-agents' -s 'writing-docs' \
   -a claude-code codex -y
 ```
@@ -70,10 +67,8 @@ DSH / DSH-TUI 原生读取 `~/.agents/AGENTS.md`，不需要额外链接。
 重新执行安装命令，拉取本仓库 skill 的最新版本：
 
 ```bash
-npx skills remove -g -s agent-memory -y
-
 npx skills add philosophy912/skills -g \
-  -s 'audit-docs' -s 'comment-audit' -s 'editing-docs' -s 'log-audit' \
+  -s 'audit-docs' -s 'audit-flow' -s 'comment-audit' -s 'editing-docs' -s 'log-audit' \
   -s 'ppt-slides' -s 'setup-philosophy-agents' -s 'writing-docs' \
   -a claude-code codex -y
 ```

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Audit Flow"
+  short_description: "审计流水线与报告规范：确定范围、抽取清单、核对存疑、M/S/O 报告骨架"
+policy:
+  allow_implicit_invocation: true
