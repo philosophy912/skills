@@ -4,7 +4,7 @@
 Claude Code / Codex。当前包含 `setup-philosophy-agents`（把全局 AGENTS.md 安装到各 agent 的配置目录）、
 `writing-docs`（技术文档的写作流程与模板）、`editing-docs`（改写已有文档）、`audit-flow`（审计流水线与报告规范）、
 `audit-docs`（技术文档审计）、`comment-audit`（代码注释审计）、`ppt-slides`（做和改本地 .pptx 幻灯片）、
-`log-audit`（代码日志审查）。
+`log-audit`（代码日志审查）、`teach-me`（带用户学一个新知识）。
 
 ## 安装
 
@@ -100,6 +100,11 @@ Unix 软链模式下，`npx skills update` 后无需额外操作。
 
 逐条审计代码日志：关键函数出入参、外部调用、错误路径是否留痕，级别、内容、性能是否得当。只出报告不改代码。
 
+## teach-me
+
+带用户学一个新知识：首次先了解用户的目的、基础与讲解偏好，再给整体框架，按用户想了解的细节和不懂的名词逐个解释，
+结束写回记录。记录放 `~/.philosophy/learning/`（学习者档案 + 每个主题一份主题笔记），同一主题再学直接续上，不重复问。
+
 ## 开发
 
 ```bash
@@ -146,11 +151,14 @@ skills/
 │   ├── scripts/             # build_deck、字体候选、渲染、pptx_edit.py
 │   ├── templates/           # theme.mjs、layouts.mjs 的起始版本
 │   └── tests/
-└── log-audit/
+├── log-audit/
+│   ├── SKILL.md
+│   ├── agents/openai.yaml
+│   └── references/
+│       └── audit-rules.md   # 日志审查规则
+└── teach-me/
     ├── SKILL.md
-    ├── agents/openai.yaml
-    └── references/
-        └── audit-rules.md   # 日志审查规则
+    └── agents/openai.yaml
 ```
 
 ## 许可证
