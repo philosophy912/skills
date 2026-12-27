@@ -1,7 +1,6 @@
 ---
 name: writing-docs
-description: 写人读的技术文档（技术方案、架构说明、模块设计）。用户要新写技术文档时使用。
-disable-model-invocation: true
+description: 写人读的技术文档（技术方案、架构说明、模块设计、接口说明）。用户要新写一份技术文档时使用。
 ---
 
 # writing-docs
