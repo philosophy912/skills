@@ -1,7 +1,6 @@
 ---
 name: comment-audit
-description: 审计代码注释：准确、必要、可读；只出报告不改代码。用户要评审代码注释时使用。
-disable-model-invocation: true
+description: 审计一批代码里的注释：准确、必要、可读；只出报告不改代码。用户要评审代码注释、看注释与代码是否一致时使用。
 ---
 
 # comment-audit

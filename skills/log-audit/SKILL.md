@@ -1,7 +1,6 @@
 ---
 name: log-audit
-description: 审计代码日志打印的完备性与正确性；只出报告不改代码。
-disable-model-invocation: true
+description: 审计代码日志打印的完备性与正确性：关键路径该打的打没打、打的对不对、够不够排障；只出报告不改代码。用户要查日志是否完备、排查日志打得不够时使用。
 ---
 
 # log-audit

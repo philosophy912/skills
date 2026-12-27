@@ -2,4 +2,4 @@ interface:
   display_name: "Log Audit"
   short_description: "审计代码日志打印的完备性与正确性；只出报告不改代码"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

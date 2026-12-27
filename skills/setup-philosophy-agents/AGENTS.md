@@ -71,17 +71,17 @@
 
 ## 技能路由
 
-本仓库分发的 skill 分两类：`audit-flow` 为流程技能，模型可按 description 自动触发；其余均带 `disable-model-invocation: true`，仅由用户显式调用。
+本仓库分发的 skill 分两类：审计与文档类（`audit-flow`、`audit-docs`、`comment-audit`、`log-audit`、`editing-docs`、`writing-docs`）模型可按 description 自动触发；其余带 `disable-model-invocation: true`，仅由用户显式调用。
 
 | skill | 调用 | 何时用 |
 |---|---|---|
 | `audit-flow` | 自动 | 审计流水线与报告规范：确定范围、抽取清单、核对存疑、M/S/O 报告骨架；audit-docs / comment-audit / log-audit 也调用它。 |
-| `audit-docs` | 手动 | 审计技术文档：冲突、可理解、可实现；只出报告不改文档。 |
-| `comment-audit` | 手动 | 审计代码注释：准确、必要、可读；只出报告不改代码。 |
-| `editing-docs` | 手动 | 改写已有文档，让读者更快做完他的事。 |
+| `audit-docs` | 自动 | 审计技术文档：冲突、可理解、可实现；只出报告不改文档。 |
+| `comment-audit` | 自动 | 审计代码注释：准确、必要、可读；只出报告不改代码。 |
+| `editing-docs` | 自动 | 改写已有文档，让读者更快做完他的事。 |
 | `ppt-slides` | 手动 | 做和改本地 .pptx 幻灯片：拷问提纲、逐页出图确认，交付可编辑 pptx。 |
-| `writing-docs` | 手动 | 写人读的技术文档（技术方案、架构说明、模块设计）。 |
-| `log-audit` | 手动 | 审计代码日志的完备性与正确性：关键函数出入参、外部调用、错误路径、级别与内容；只出报告不改代码。 |
+| `writing-docs` | 自动 | 写人读的技术文档（技术方案、架构说明、模块设计）。 |
+| `log-audit` | 自动 | 审计代码日志的完备性与正确性：关键函数出入参、外部调用、错误路径、级别与内容；只出报告不改代码。 |
 | `setup-philosophy-agents` | 手动 | 安装 / 同步 / 检查 / 卸载本全局规则文件。 |
 
 ## 本机专属规则

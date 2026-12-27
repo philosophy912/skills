@@ -1,7 +1,6 @@
 ---
 name: audit-docs
-description: 审计技术文档：冲突、可理解、可实现；只出报告不改文档。用户要评审技术文档时使用。
-disable-model-invocation: true
+description: 审计一批技术文档：冲突、可理解、可实现；只出报告不改文档。用户要评审、审阅技术文档时使用。
 ---
 
 # audit-docs
