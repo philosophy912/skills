@@ -313,7 +313,8 @@ def test_directory_at_target_is_blocked(tmp_path, capsys):
 
     assert code == sa.EXIT_ERROR
     assert any(
-        item["name"] == "claude" and item["status"] == sa.BLOCKED
+        item["name"] == "claude"
+        and item["status"] == sa.BLOCKED
         and item["detail"].startswith("已存在的路径")
         for item in report["results"]
     )
@@ -486,6 +487,40 @@ def test_same_path_falls_back_when_resolve_fails():
             return Path("/tmp/fallback")
 
     assert sa._same_path(BrokenPath(), BrokenPath()) is True
+
+
+def test_same_path_strips_windows_extended_prefix(tmp_path):
+    plain = tmp_path / ".agents" / "AGENTS.md"
+    extended = Path("\\\\?\\" + str(plain))
+
+    assert sa._same_path(plain, extended) is True
+    assert sa._same_path(extended, plain) is True
+    assert sa._same_path(plain, tmp_path / ".agents" / "OTHER.md") is False
+
+
+def test_same_path_is_case_insensitive_on_windows_only(tmp_path):
+    upper = tmp_path / "AGENTS.MD"
+    lower = tmp_path / "agents.md"
+
+    if os.name == "nt":
+        assert sa._same_path(upper, lower) is True
+    else:
+        assert sa._same_path(upper, lower) is False
+
+
+@posix_only
+def test_inspect_accepts_device_prefix_link(tmp_path, monkeypatch):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
+
+    hub = targets(home)["hub"]
+    real = Path(os.readlink(hub))
+    monkeypatch.setattr(sa.os, "readlink", lambda path: "\\\\?\\" + str(real))
+
+    state = sa.inspect(sa.build_targets(home)[0], source, home)
+
+    assert state.status == sa.OK
 
 
 def test_remove_raises_setup_error(tmp_path):
