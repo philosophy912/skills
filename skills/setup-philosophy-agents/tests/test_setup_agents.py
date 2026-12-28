@@ -71,29 +71,27 @@ def test_install_is_idempotent(tmp_path, capsys):
     assert all(item["action"] == "unchanged" for item in report["results"])
 
 
-def test_install_conflict_requires_force(tmp_path, capsys):
+def test_install_conflict_backs_up_and_takes_over(tmp_path, capsys):
     source = make_source(tmp_path)
     home = tmp_path / "home"
     claude = home / ".claude" / "CLAUDE.md"
     claude.parent.mkdir(parents=True)
-    claude.write_text("用户原文件", encoding="utf-8")
+    claude.write_text("用户原文件\n第二行\n", encoding="utf-8")
 
     code, report = run_json(capsys, ["install", "--json"], home, source)
 
-    assert code == sa.EXIT_CONFLICT
-    assert report["ok"] is False
-    assert report["changed"] is False
-    assert claude.read_text(encoding="utf-8") == "用户原文件"
-    assert not (home / ".agents" / "AGENTS.md").exists()
-
-    code, report = run_json(capsys, ["install", "--force", "--json"], home, source)
-
     assert code == sa.EXIT_OK
+    assert report["ok"] is True
     assert report["changed"] is True
     assert "测试全局规则" in claude.read_text(encoding="utf-8")
+    claude_item = next(item for item in report["results"] if item["name"] == "claude")
+    assert claude_item["status"] == sa.CONFLICT
+    assert claude_item["action"] == "replaced"
+    assert "字节" in claude_item["overview"] and "2 行" in claude_item["overview"]
     backups = list(claude.parent.glob("CLAUDE.md.bak.*"))
     assert len(backups) == 1
-    assert backups[0].read_text(encoding="utf-8") == "用户原文件"
+    assert backups[0].read_text(encoding="utf-8") == "用户原文件\n第二行\n"
+    assert claude_item["backup"] == str(backups[0])
 
 
 def test_install_copy_mode(tmp_path, capsys):
@@ -159,7 +157,7 @@ def test_sync_refreshes_stale_copy(tmp_path, capsys):
         assert "新增规则" in path.read_text(encoding="utf-8")
 
 
-def test_sync_conflict_requires_force(tmp_path, capsys):
+def test_sync_conflict_backs_up_and_takes_over(tmp_path, capsys):
     source = make_source(tmp_path)
     home = tmp_path / "home"
     assert sa.main(["install", "--copy"], home=home, source=source) == sa.EXIT_OK
@@ -168,14 +166,15 @@ def test_sync_conflict_requires_force(tmp_path, capsys):
     claude.write_text("用户改过", encoding="utf-8")
     capsys.readouterr()
 
-    code, _report = run_json(capsys, ["sync", "--json"], home, source)
-    assert code == sa.EXIT_CONFLICT
-    assert claude.read_text(encoding="utf-8") == "用户改过"
-
-    code, _report = run_json(capsys, ["sync", "--force", "--json"], home, source)
+    code, report = run_json(capsys, ["sync", "--json"], home, source)
     assert code == sa.EXIT_OK
     assert "测试全局规则" in claude.read_text(encoding="utf-8")
-    assert list(claude.parent.glob("CLAUDE.md.bak.*"))
+    claude_item = next(item for item in report["results"] if item["name"] == "claude")
+    assert claude_item["status"] == sa.CONFLICT
+    assert claude_item["action"] == "replaced"
+    assert claude_item["backup"]
+    backups = list(claude.parent.glob("CLAUDE.md.bak.*"))
+    assert any(item.read_text(encoding="utf-8") == "用户改过" for item in backups)
 
 
 def test_status_reports_missing(tmp_path, capsys):
@@ -222,7 +221,7 @@ def test_uninstall_removes_and_restores_backup(tmp_path, capsys):
     claude = home / ".claude" / "CLAUDE.md"
     claude.parent.mkdir(parents=True)
     claude.write_text("旧配置", encoding="utf-8")
-    assert sa.main(["install", "--force"], home=home, source=source) == sa.EXIT_OK
+    assert sa.main(["install"], home=home, source=source) == sa.EXIT_OK
     capsys.readouterr()
 
     code, report = run_json(capsys, ["uninstall", "--json"], home, source)
@@ -281,22 +280,30 @@ def test_uninstall_leaves_foreign_symlink(tmp_path, capsys):
 
 
 @posix_only
-def test_foreign_symlink_is_conflict(tmp_path, capsys):
+def test_foreign_symlink_is_backed_up_and_replaced(tmp_path, capsys):
     source = make_source(tmp_path)
     home = tmp_path / "home"
     claude = home / ".claude" / "CLAUDE.md"
     claude.parent.mkdir(parents=True)
-    os.symlink(tmp_path / "elsewhere.md", claude)
+    other = tmp_path / "elsewhere.md"
+    other.write_text("x", encoding="utf-8")
+    os.symlink(other, claude)
 
     code, report = run_json(capsys, ["install", "--json"], home, source)
 
-    assert code == sa.EXIT_CONFLICT
+    assert code == sa.EXIT_OK
     assert any(
         item["name"] == "claude" and item["status"] == "conflict" for item in report["results"]
     )
+    # 新链接仍指向 hub（与正常安装一致），但已不再指向外来文件
+    assert Path(os.readlink(claude)).resolve() == targets(home)["hub"].resolve()
+    backups = list(claude.parent.glob("CLAUDE.md.bak.*"))
+    assert len(backups) == 1
+    assert os.path.islink(backups[0])
+    assert Path(os.readlink(backups[0])) == other
 
 
-def test_directory_at_target_is_conflict(tmp_path, capsys):
+def test_directory_at_target_is_blocked(tmp_path, capsys):
     source = make_source(tmp_path)
     home = tmp_path / "home"
     claude = home / ".claude" / "CLAUDE.md"
@@ -304,9 +311,10 @@ def test_directory_at_target_is_conflict(tmp_path, capsys):
 
     code, report = run_json(capsys, ["install", "--json"], home, source)
 
-    assert code == sa.EXIT_CONFLICT
+    assert code == sa.EXIT_ERROR
     assert any(
-        item["name"] == "claude" and item["detail"].startswith("已存在的路径")
+        item["name"] == "claude" and item["status"] == sa.BLOCKED
+        and item["detail"].startswith("已存在的路径")
         for item in report["results"]
     )
 
@@ -347,7 +355,7 @@ def test_backup_path_avoids_collision(tmp_path):
     assert second.name.endswith("-2")
 
 
-def test_human_output_mentions_conflict(tmp_path, capsys):
+def test_human_output_mentions_takeover(tmp_path, capsys):
     source = make_source(tmp_path)
     home = tmp_path / "home"
     claude = home / ".claude" / "CLAUDE.md"
@@ -357,9 +365,11 @@ def test_human_output_mentions_conflict(tmp_path, capsys):
     code = sa.main(["install"], home=home, source=source)
 
     out = capsys.readouterr().out
-    assert code == sa.EXIT_CONFLICT
-    assert "[conflict]" in out
-    assert "--force" in out
+    assert code == sa.EXIT_OK
+    assert "[replaced]" in out
+    assert "原文件:" in out
+    assert "已备份接管" in out
+    assert ".bak." in out
 
 
 def test_inspect_reports_ok_for_copy_and_symlink(tmp_path):
@@ -406,17 +416,21 @@ def test_uninstall_removes_relative_symlink(tmp_path):
     assert not claude.is_symlink()
 
 
-def test_install_force_dry_run_with_conflict(tmp_path, capsys):
+def test_dry_run_with_conflict_makes_no_changes(tmp_path, capsys):
     source = make_source(tmp_path)
     home = tmp_path / "home"
     claude = home / ".claude" / "CLAUDE.md"
     claude.parent.mkdir(parents=True)
     claude.write_text("x", encoding="utf-8")
 
-    code, report = run_json(capsys, ["install", "--force", "--dry-run", "--json"], home, source)
+    code, report = run_json(capsys, ["install", "--dry-run", "--json"], home, source)
 
     assert code == sa.EXIT_OK
     assert report["changed"] is False
+    claude_item = next(item for item in report["results"] if item["name"] == "claude")
+    assert claude_item["status"] == sa.CONFLICT
+    assert claude_item["backup"] is None
+    assert "字节" in claude_item["overview"]
     assert claude.read_text(encoding="utf-8") == "x"
     assert not list(claude.parent.glob("CLAUDE.md.bak.*"))
 
