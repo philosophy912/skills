@@ -33,10 +33,10 @@ MISSING = "missing"
 STALE = "stale"
 BROKEN = "broken"
 CONFLICT = "conflict"
+BLOCKED = "blocked"  # 目录占位，无法备份接管
 
 EXIT_OK = 0
 EXIT_ERROR = 1
-EXIT_CONFLICT = 2
 
 
 class SetupError(RuntimeError):
@@ -71,6 +71,7 @@ class Change:
     mode: str = ""
     backup: Path | None = None
     detail: str = ""
+    overview: str = ""
 
 
 def build_targets(home: Path) -> list[Target]:
@@ -183,9 +184,9 @@ def inspect(target: Target, source: Path, home: Path) -> State:
     if not path.exists():
         return State(target, MISSING, "不存在")
     if not path.is_file():
-        return State(target, CONFLICT, "已存在的路径不是普通文件")
+        return State(target, BLOCKED, "已存在的路径是目录，需手动移开")
     if not _is_managed(path):
-        return State(target, CONFLICT, "已存在且不是本工具管理的文件")
+        return State(target, CONFLICT, "已存在且不是本工具管理的文件，将备份后接管")
     if _read_text(path) == _read_text(source):
         return State(target, OK, "复制内容已是最新")
     return State(target, STALE, "复制内容落后于源文件")
@@ -211,6 +212,24 @@ def make_backup(path: Path) -> Path:
     except OSError as exc:
         raise SetupError(f"备份 {path} 失败: {exc}") from exc
     return backup
+
+
+def takeover_overview(path: Path) -> str:
+    """被接管原文件的概况（大小/行数），只用于输出展示，不回显内容。"""
+    if path.is_symlink():
+        try:
+            return f"符号链接 -> {os.readlink(path)}"
+        except OSError:
+            return "符号链接"
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return "无法读取概况"
+    try:
+        lines = len(path.read_text(encoding="utf-8", errors="ignore").splitlines())
+    except OSError:
+        lines = 0
+    return f"{size} 字节 / {lines} 行"
 
 
 def _remove(path: Path) -> None:
@@ -265,6 +284,7 @@ def _action_for(status: str) -> str:
         STALE: "refreshed",
         BROKEN: "repaired",
         CONFLICT: "replaced",
+        BLOCKED: "blocked",
     }[status]
 
 
@@ -279,8 +299,11 @@ def _apply(
     target = state.target
     expected = expected_for(target, source, home)
     backup = None
-    if state.status == CONFLICT and not dry_run:
-        backup = make_backup(target.path)
+    overview = ""
+    if state.status == CONFLICT:
+        overview = takeover_overview(target.path)
+        if not dry_run:
+            backup = make_backup(target.path)
 
     mode = _write_target(
         target.path,
@@ -295,6 +318,7 @@ def _apply(
         mode=mode,
         backup=backup,
         detail=state.detail,
+        overview=overview,
     )
 
 
@@ -337,6 +361,7 @@ def _build_report(
                 "mode": change.mode,
                 "backup": str(change.backup) if change.backup else None,
                 "detail": change.detail,
+                "overview": change.overview,
             }
             for change in changes
         ],
@@ -361,15 +386,19 @@ def _print_human(report: dict) -> None:
         if item["detail"]:
             line += f" — {item['detail']}"
         print(line)
-        if item["backup"]:
+        if item["status"] == CONFLICT:
+            if item["overview"]:
+                future = "将备份接管" if report["dry_run"] else "已备份接管"
+                print(f"  原文件: {item['overview']}（{future}）")
+            if item["backup"]:
+                print(f"  备份: {item['backup']}")
+        elif item["backup"]:
             print(f"  备份: {item['backup']}")
     local = report["local"]
     line = f"[{local['action']}] local: {local['path']}"
     if local["detail"]:
         line += f" — {local['detail']}"
     print(line)
-    if report["command"] in ("install", "sync") and not report["ok"]:
-        print("存在冲突：确认后用 --force 备份并接管。")
     print(f"ok: {str(report['ok']).lower()}  changed: {str(report['changed']).lower()}")
 
 
@@ -424,38 +453,19 @@ def _run_install_like(
     source: Path,
     home: Path,
     *,
-    force: bool,
     copy_only: bool,
     dry_run: bool,
 ) -> dict:
     _check_source(source)
     states = [inspect(target, source, home) for target in build_targets(home)]
-    conflicts = [state for state in states if state.status == CONFLICT]
-
-    if conflicts and not force:
-        changes = []
-        for state in states:
-            if state.status == CONFLICT:
-                changes.append(Change(state.target, CONFLICT, "conflict", detail=state.detail))
-            elif state.status == OK:
-                changes.append(Change(state.target, OK, "unchanged"))
-            else:
-                changes.append(Change(state.target, state.status, "pending", detail=state.detail))
-        return _build_report(
-            command,
-            source,
-            home,
-            changes,
-            ok=False,
-            exit_code=EXIT_CONFLICT,
-            changed=False,
-            dry_run=dry_run,
-            local=_local_for_install(source, home, dry_run=True),
-        )
 
     changes = []
+    ok = True
     for state in states:
-        if state.status == OK:
+        if state.status == BLOCKED:
+            ok = False
+            changes.append(Change(state.target, state.status, "blocked", detail=state.detail))
+        elif state.status == OK:
             changes.append(Change(state.target, OK, "unchanged"))
         else:
             changes.append(
@@ -478,8 +488,8 @@ def _run_install_like(
         source,
         home,
         changes,
-        ok=True,
-        exit_code=EXIT_OK,
+        ok=ok,
+        exit_code=EXIT_OK if ok else EXIT_ERROR,
         changed=changed,
         dry_run=dry_run,
         local=local,
@@ -490,7 +500,6 @@ def run_install(
     source: Path,
     home: Path,
     *,
-    force: bool = False,
     copy_only: bool = False,
     dry_run: bool = False,
 ) -> dict:
@@ -498,7 +507,6 @@ def run_install(
         "install",
         source,
         home,
-        force=force,
         copy_only=copy_only,
         dry_run=dry_run,
     )
@@ -508,7 +516,6 @@ def run_sync(
     source: Path,
     home: Path,
     *,
-    force: bool = False,
     copy_only: bool = False,
     dry_run: bool = False,
 ) -> dict:
@@ -516,7 +523,6 @@ def run_sync(
         "sync",
         source,
         home,
-        force=force,
         copy_only=copy_only,
         dry_run=dry_run,
     )
@@ -619,7 +625,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     for name in ("install", "sync"):
         sub = subparsers.add_parser(name)
-        sub.add_argument("--force", action="store_true", help="备份并接管冲突文件")
+        sub.add_argument(
+            "--force",
+            action="store_true",
+            help="已废弃：冲突现在总是自动备份接管，保留仅为兼容旧脚本",
+        )
         sub.add_argument("--dry-run", action="store_true", help="只预览，不修改")
         sub.add_argument("--copy", action="store_true", help="强制复制模式")
         sub.add_argument("--json", action="store_true", help="输出 JSON")
@@ -651,7 +661,6 @@ def main(
             report = run_install(
                 source_path,
                 home_path,
-                force=args.force,
                 copy_only=args.copy,
                 dry_run=args.dry_run,
             )
@@ -659,7 +668,6 @@ def main(
             report = run_sync(
                 source_path,
                 home_path,
-                force=args.force,
                 copy_only=args.copy,
                 dry_run=args.dry_run,
             )
