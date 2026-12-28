@@ -145,11 +145,30 @@ def _read_text(path: Path) -> str:
         raise SetupError(f"无法读取 {path}: {exc}") from exc
 
 
-def _same_path(left: Path, right: Path) -> bool:
+def _strip_device_prefix(path: Path | str) -> str:
+    """去掉 Windows 的 \\\\?\\ 扩展长度前缀；POSIX 路径原样返回。"""
+    text = str(path)
+    return text[4:] if text.startswith("\\\\?\\") else text
+
+
+def _canonical_path(path: Path | str) -> str:
+    """比对用的路径形态：去掉 \\\\?\\ 前缀、统一分隔符，Windows 上还忽略大小写。"""
+    return os.path.normcase(os.path.normpath(_strip_device_prefix(path)))
+
+
+def _resolve_for_compare(path: Path) -> Path:
+    """resolve 前剥掉 \\\\?\\ 前缀：POSIX 上带前缀会被当成相对路径。"""
+    target = Path(_strip_device_prefix(path)) if str(path).startswith("\\\\?\\") else path
     try:
-        return left.resolve() == right.resolve()
+        return target.resolve()
     except OSError:
-        return left.absolute() == right.absolute()
+        return target.absolute()
+
+
+def _same_path(left: Path, right: Path) -> bool:
+    return _canonical_path(_resolve_for_compare(left)) == _canonical_path(
+        _resolve_for_compare(right)
+    )
 
 
 def _is_managed(path: Path) -> bool:
@@ -172,7 +191,7 @@ def inspect(target: Target, source: Path, home: Path) -> State:
             raw = os.readlink(path)
         except OSError as exc:
             return State(target, BROKEN, f"无法读取链接: {exc}")
-        actual = Path(raw)
+        actual = Path(_strip_device_prefix(raw))
         if not actual.is_absolute():
             actual = path.parent / actual
         if not _same_path(actual, expected):
@@ -581,7 +600,7 @@ def run_uninstall(home: Path, source: Path, *, dry_run: bool = False) -> dict:
             except OSError as exc:
                 detail = f"无法读取链接: {exc}"
             else:
-                actual = Path(raw)
+                actual = Path(_strip_device_prefix(raw))
                 if not actual.is_absolute():
                     actual = path.parent / actual
                 if _same_path(actual, expected):
