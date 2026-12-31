@@ -1,6 +1,6 @@
 ---
 name: setup-philosophy-agents
-description: 安装并同步全局 AGENTS.md 到 Claude Code、Codex、DSH / DSH-TUI；支持状态检查与卸载恢复。
+description: 安装并同步全局 AGENTS.md 到 Claude Code、Codex、Antigravity、Grok、Pi、opencode、DSH / DSH-TUI；支持状态检查与卸载恢复。
 disable-model-invocation: true
 ---
 
@@ -13,7 +13,13 @@ disable-model-invocation: true
 | 总入口 | `~/.agents/AGENTS.md` |
 | Codex | `~/.codex/AGENTS.md` |
 | Claude Code | `~/.claude/CLAUDE.md` |
+| Antigravity (agy) | `~/.gemini/config/AGENTS.md` |
+| Grok | `~/.grok/AGENTS.md` |
+| Pi | `<agent-dir>/AGENTS.md`，默认 `~/.pi/agent/`；`PI_CODING_AGENT_DIR` 为相对路径时拼到 home 下，绝对路径忽略 |
+| opencode | `~/.config/opencode/AGENTS.md` |
 | DSH / DSH-TUI | 原生读取 `~/.agents/AGENTS.md`，无需额外链接 |
+
+未覆盖：qwen-code（`QWEN.md`）、Cursor（`.cursor/rules`）不读 AGENTS.md 约定，本机未安装，暂不支持。
 
 ## 何时使用
 

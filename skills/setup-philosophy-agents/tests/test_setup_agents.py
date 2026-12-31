@@ -383,9 +383,52 @@ def test_inspect_reports_ok_for_copy_and_symlink(tmp_path):
     assert all(state.status == sa.OK for state in states)
 
 
-def test_build_targets_order(tmp_path):
+def test_build_targets_order(tmp_path, monkeypatch):
+    monkeypatch.delenv("PI_CODING_AGENT_DIR", raising=False)
     names = [target.name for target in sa.build_targets(tmp_path)]
-    assert names == ["hub", "codex", "claude"]
+    assert names == ["hub", "codex", "claude", "agy", "grok", "pi", "opencode"]
+
+
+def test_build_targets_pi_dir_env_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("PI_CODING_AGENT_DIR", "custom-pi")
+    paths = targets(tmp_path)
+    assert paths["pi"] == tmp_path / "custom-pi" / "AGENTS.md"
+
+
+def test_build_targets_pi_dir_env_absolute_falls_back(tmp_path, monkeypatch):
+    monkeypatch.setenv("PI_CODING_AGENT_DIR", "/Users/someone/.pi/agent")
+    paths = targets(tmp_path)
+    assert paths["pi"] == tmp_path / ".pi" / "agent" / "AGENTS.md"
+
+
+def test_build_targets_pi_dir_env_relative(tmp_path, monkeypatch):
+    monkeypatch.setenv("PI_CODING_AGENT_DIR", "rel-pi")
+    paths = targets(tmp_path)
+    assert paths["pi"] == tmp_path / "rel-pi" / "AGENTS.md"
+
+
+def test_build_targets_pi_dir_default(tmp_path, monkeypatch):
+    monkeypatch.delenv("PI_CODING_AGENT_DIR", raising=False)
+    paths = targets(tmp_path)
+    assert paths["pi"] == tmp_path / ".pi" / "agent" / "AGENTS.md"
+
+
+@posix_only
+def test_install_links_all_agent_targets(tmp_path, capsys):
+    source = make_source(tmp_path)
+    home = tmp_path / "home"
+
+    code, report = run_json(capsys, ["install", "--json"], home, source)
+
+    assert code == sa.EXIT_OK
+    paths = targets(home)
+    assert paths["agy"] == home / ".gemini" / "config" / "AGENTS.md"
+    assert paths["grok"] == home / ".grok" / "AGENTS.md"
+    assert paths["opencode"] == home / ".config" / "opencode" / "AGENTS.md"
+    for name in ("agy", "grok", "pi", "opencode"):
+        assert paths[name].is_symlink(), name
+        assert Path(os.readlink(paths[name])).resolve() == paths["hub"].resolve(), name
+        assert paths[name].read_text(encoding="utf-8") == SOURCE_TEXT, name
 
 
 @posix_only
