@@ -74,18 +74,23 @@ class Change:
     overview: str = ""
 
 
+def _is_absolute_path(text: str) -> bool:
+    """跨平台绝对路径判定：Windows 下 /开头 的 POSIX 形式也是绝对路径。"""
+    return Path(text).is_absolute() or (text.startswith("/") and not text.startswith("//"))
+
+
 def _pi_agent_dir(home: Path) -> Path:
     """Pi 的 agent 目录：优先 PI_CODING_AGENT_DIR，回退 ~/.pi/agent。
 
     环境变量只在「相对路径」时拼到传入 home 下；绝对路径视为环境逃逸
     （测试或异常环境下会指向真实 home），回退默认值。这样无论真实环境
     里有没有设该变量，传了自定义 home 的调用都不会碰到真实目录。
+    绝对路径判定跨平台：Windows 上 /开头 的 POSIX 形式路径不带盘符，
+    Path.is_absolute() 会误判为相对，这里一并识别。
     """
     override = os.environ.get("PI_CODING_AGENT_DIR", "").strip()
-    if override:
-        path = Path(override).expanduser()
-        if not path.is_absolute():
-            return home / path
+    if override and not _is_absolute_path(override):
+        return home / Path(override).expanduser()
     return home / ".pi" / "agent"
 
 

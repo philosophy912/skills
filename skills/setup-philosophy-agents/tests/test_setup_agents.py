@@ -401,6 +401,14 @@ def test_build_targets_pi_dir_env_absolute_falls_back(tmp_path, monkeypatch):
     assert paths["pi"] == tmp_path / ".pi" / "agent" / "AGENTS.md"
 
 
+def test_is_absolute_path_cross_platform():
+    assert sa._is_absolute_path("/Users/x") is True
+    assert sa._is_absolute_path("//server/share") is True  # UNC 在两个平台都是绝对
+    assert sa._is_absolute_path("relative/dir") is False
+    if os.name == "nt":
+        assert sa._is_absolute_path("C:\\Users\\x") is True
+
+
 def test_build_targets_pi_dir_env_relative(tmp_path, monkeypatch):
     monkeypatch.setenv("PI_CODING_AGENT_DIR", "rel-pi")
     paths = targets(tmp_path)
