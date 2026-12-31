@@ -418,7 +418,7 @@ def test_install_links_all_agent_targets(tmp_path, capsys):
     source = make_source(tmp_path)
     home = tmp_path / "home"
 
-    code, report = run_json(capsys, ["install", "--json"], home, source)
+    code, _report = run_json(capsys, ["install", "--json"], home, source)
 
     assert code == sa.EXIT_OK
     paths = targets(home)
