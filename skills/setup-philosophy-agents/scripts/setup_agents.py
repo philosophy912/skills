@@ -74,13 +74,32 @@ class Change:
     overview: str = ""
 
 
+def _pi_agent_dir(home: Path) -> Path:
+    """Pi 的 agent 目录：优先 PI_CODING_AGENT_DIR，回退 ~/.pi/agent。
+
+    环境变量只在「相对路径」时拼到传入 home 下；绝对路径视为环境逃逸
+    （测试或异常环境下会指向真实 home），回退默认值。这样无论真实环境
+    里有没有设该变量，传了自定义 home 的调用都不会碰到真实目录。
+    """
+    override = os.environ.get("PI_CODING_AGENT_DIR", "").strip()
+    if override:
+        path = Path(override).expanduser()
+        if not path.is_absolute():
+            return home / path
+    return home / ".pi" / "agent"
+
+
 def build_targets(home: Path) -> list[Target]:
-    """返回三个安装目标；hub 必须排在前面。"""
+    """返回全部安装目标；hub 必须排在前面。"""
     hub = home / ".agents" / "AGENTS.md"
     return [
         Target("hub", hub, "source"),
         Target("codex", home / ".codex" / "AGENTS.md", "hub"),
         Target("claude", home / ".claude" / "CLAUDE.md", "hub"),
+        Target("agy", home / ".gemini" / "config" / "AGENTS.md", "hub"),
+        Target("grok", home / ".grok" / "AGENTS.md", "hub"),
+        Target("pi", _pi_agent_dir(home) / "AGENTS.md", "hub"),
+        Target("opencode", home / ".config" / "opencode" / "AGENTS.md", "hub"),
     ]
 
 
